@@ -26,6 +26,14 @@ CLAUDE.md
 Los archivos de referencia del negocio (carta, logo y planillas) están fuera del proyecto, en
 `C:\Proyectos\Amorfi_referencias_respaldo`. Las planillas tienen datos reales: nunca van al repo.
 
+## Ramas
+
+- `main` siempre tiene código que funciona. Cada etapa se desarrolla en su propia rama.
+- Nombre: `etapa-N/descripcion-corta`, en minúsculas y con guiones (ej.: `etapa-1/base-api`).
+- Flujo: rama desde `main` → commits → Pull Request en GitHub → merge a `main` → borrar la rama.
+- El usuario crea las ramas y hace los commits y PRs. Claude solo le recuerda crear la rama
+  al empezar cada etapa y abrir el Pull Request al terminarla.
+
 ## Stack
 
 - API: Python 3.13, Flask, SQLAlchemy 2, Alembic, Pydantic, flask-jwt-extended,
