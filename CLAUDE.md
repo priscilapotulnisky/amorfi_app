@@ -1,0 +1,88 @@
+# Amorfi — app de ventas y stock de la pizzería
+
+App en la nube para registrar ventas, llevar el stock y ver la caja de la pizzería Amorfi.
+La usan varias personas. Reemplaza dos Excels (ventas y stock) que obligaban a descontar el stock a mano.
+
+## Reglas de trabajo (para Claude)
+
+- Consultar SIEMPRE antes de realizar cualquier acción: crear, editar o borrar archivos,
+  instalar dependencias o correr comandos que cambien algo. Leer y revisar sí se puede.
+- Avanzar de a poco: un paso chico por vez (uno o pocos archivos), explicarlo y recién
+  después proponer el siguiente. El usuario aprende mejor de a poco que de a mucho.
+- NO tocar Git ni GitHub (ni init, ni commit, ni push, ni nada). Lo maneja el usuario.
+- Todo en español: respuestas, comentarios, nombres de carpetas, archivos, variables y funciones.
+  Solo quedan en inglés las palabras que exigen las herramientas (Flask, SQLAlchemy, etc.).
+- Explicar qué se hizo y por qué al terminar cada paso.
+- Al cerrar una etapa: actualizar la sección "Etapas" de este archivo.
+
+## Estructura del proyecto
+
+```
+api/        → la API (Python + Flask)
+web/        → el front (Vue), se crea después de la API
+CLAUDE.md
+```
+
+Los archivos de referencia del negocio (carta, logo y planillas) están fuera del proyecto, en
+`C:\Proyectos\Amorfi_referencias_respaldo`. Las planillas tienen datos reales: nunca van al repo.
+
+## Stack
+
+- API: Python 3.13, Flask, SQLAlchemy 2, Alembic, Pydantic, flask-jwt-extended,
+  Argon2, Flask-Limiter. Pruebas con pytest; calidad con ruff y mypy.
+- Dependencias con uv (versiones fijas en uv.lock).
+- Base de datos: PostgreSQL (local para desarrollar, en la nube en producción).
+- Front (después de la API): Vue 3 + TypeScript + Vite.
+
+## Arquitectura de la API (en capas)
+
+```
+rutas → servicios → repositorios → modelos
+```
+
+- **rutas**: reciben el pedido HTTP, validan la entrada con los esquemas, devuelven JSON. Sin lógica de negocio.
+- **servicios**: casos de uso y reglas del negocio. Las reglas de cálculo (precios, promos)
+  son funciones puras, sin base de datos, para poder probarlas solas.
+- **repositorios**: única capa que habla con la base de datos.
+- **modelos**: tablas de SQLAlchemy.
+- **esquemas**: (no es una capa) la forma de los datos que entran y salen, con Pydantic.
+- Cada capa solo usa la de abajo. Nunca una ruta habla directo con un repositorio.
+
+## Roles
+
+- **Administrador**: todo (precios, productos, usuarios, caja e historial).
+- **Empleado**: vender, cargar producción y ver stock.
+- Los permisos se verifican en la API, en cada ruta (no solo en el front).
+
+## Seguridad (no negociable)
+
+- Claves y contraseñas solo en variables de entorno (`.env`, nunca en el repo; sí `.env.ejemplo`).
+- Contraseñas con hash Argon2. Nunca se guardan ni se muestran en texto plano.
+- JWT en cookies httpOnly + Secure + SameSite, con protección CSRF.
+  Acceso de 15 min + token de renovación; al cerrar sesión se invalida en el servidor.
+- Login con límite de intentos. Sin registro abierto: los usuarios los crea un administrador.
+- Toda entrada se valida (Pydantic) y la base se consulta solo con SQLAlchemy (sin SQL armado a mano).
+- Errores al cliente sin detalles internos; el detalle va a los logs.
+
+## Reglas del negocio
+
+- Pizzas: precio en efectivo o por transferencia, según la carta.
+- Miti miti: (mitad de una + mitad de otra) redondeado hacia arriba a múltiplo de $500. No entra en promos.
+- Empanadas: comunes $2200, especiales $2500 (Carne braseada, Cheeseburger, Bondiola). Precios editables.
+  Docena $25000: solo 12 comunes y en efectivo.
+- Promos 1 a 8 de la carta: se detectan solas y se aplica la combinación más barata.
+  Las promos 7 y 8 llevan solo empanadas comunes.
+- Postres: $6000 efectivo / $6500 transferencia. El resto, mismo precio en los dos medios.
+- Producto libre con precio manual (adicionales, viandas, etc.).
+- Stock como movimientos (producción suma, venta resta); nunca se edita un número a mano.
+- Los productos no se borran: se desactivan (para no romper el historial).
+
+## Etapas
+
+API: 1 Base · 2 Usuarios y login · 3 Catálogo · 4 Ventas · 5 Promos · 6 Stock y producción · 7 Historial y caja
+
+Front: 8 Base y login · 9 Catálogo · 10 Ventas · 11 Stock y producción · 12 Historial y caja
+
+13 Publicar
+
+**Estado:** ninguna empezada.
