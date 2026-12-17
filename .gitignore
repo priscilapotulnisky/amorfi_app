@@ -1,0 +1,44 @@
+# Lo que Git NO tiene que guardar.
+
+# ---------------------------------------------------------------
+# Claves y configuración privada: NINGÚN .env se sube.
+# Solo se sube .env.ejemplo (los nombres de las variables, sin valores).
+# ---------------------------------------------------------------
+.env
+.env.*
+!.env.ejemplo
+
+# ---------------------------------------------------------------
+# Python (API)
+# ---------------------------------------------------------------
+# Entorno virtual: se recrea con "uv sync"
+.venv/
+# Archivos que Python genera solo al ejecutar
+__pycache__/
+*.py[cod]
+# Cachés de las herramientas de pruebas y calidad
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# ---------------------------------------------------------------
+# Node (front, más adelante)
+# ---------------------------------------------------------------
+node_modules/
+dist/
+
+# ---------------------------------------------------------------
+# Registros (logs)
+# ---------------------------------------------------------------
+*.log
+
+# ---------------------------------------------------------------
+# Editores y sistema operativo
+# ---------------------------------------------------------------
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
