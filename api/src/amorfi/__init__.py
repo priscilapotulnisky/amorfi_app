@@ -5,6 +5,7 @@ import os
 from flask import Flask
 
 from amorfi.configuracion import obtener_configuracion
+from amorfi.errores import registrar_manejadores_de_errores
 from amorfi.rutas.salud import salud
 
 
@@ -22,6 +23,9 @@ def crear_app(entorno: str | None = None) -> Flask:
 
     app = Flask(__name__)
     app.config.from_object(obtener_configuracion(entorno_elegido))
+
+    # Todos los errores salen en JSON, con el mismo formato.
+    registrar_manejadores_de_errores(app)
 
     # Todas las rutas de la API cuelgan de /api (ej.: /api/salud).
     app.register_blueprint(salud, url_prefix="/api")
