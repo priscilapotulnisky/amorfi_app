@@ -1,0 +1,59 @@
+[project]
+name = "amorfi"
+version = "0.1.0"
+description = "API de la pizzería Amorfi"
+readme = "README.md"
+authors = [
+    { name = "priscilapotulnisky" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "flask>=3.1.3",
+    "flask-migrate>=4.1.0",
+    "flask-sqlalchemy>=3.1.1",
+    "psycopg[binary]>=3.3.11",
+    "python-dotenv>=1.2.4",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.17,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.5.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+    "types-flask-migrate>=4.1.0.20260508",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+# Qué familias de reglas revisa ruff:
+select = [
+    "E", "W",  # estilo básico de Python (PEP 8)
+    "F",       # errores: imports o variables sin usar, nombres que no existen
+    "I",       # imports ordenados
+    "B",       # errores comunes que suelen ser bugs
+    "UP",      # usar la sintaxis moderna de Python
+    "SIM",     # código que se puede simplificar
+    "S",       # problemas de seguridad (contraseñas en el código, etc.)
+]
+
+[tool.ruff.lint.per-file-ignores]
+# En las pruebas, "assert" es justamente lo que se usa.
+"pruebas/**" = ["S101"]
+
+[tool.mypy]
+python_version = "3.13"
+# Modo estricto: todas las funciones tienen que tener sus tipos anotados,
+# y mypy no deja pasar nada "a medias".
+strict = true
+files = ["src", "pruebas"]
+
+[tool.pytest.ini_options]
+# Dónde están las pruebas.
+testpaths = ["pruebas"]

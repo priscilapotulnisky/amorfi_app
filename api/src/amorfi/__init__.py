@@ -1,0 +1,41 @@
+"""API de la pizzería Amorfi."""
+
+import os
+
+from flask import Flask
+
+from amorfi.configuracion import obtener_configuracion
+from amorfi.errores import registrar_manejadores_de_errores
+from amorfi.extensiones import iniciar_extensiones
+from amorfi.rutas.salud import salud
+from amorfi.seguridad import aplicar_seguridad
+
+
+def crear_app(entorno: str | None = None) -> Flask:
+    """Arma la app de Flask y le conecta las rutas.
+
+    Es una "application factory": la app se crea dentro de una función
+    (y no suelta en un archivo) para poder armar una con la configuración
+    de desarrollo, otra para las pruebas y otra para producción.
+
+    Si no se indica el entorno, se lee de la variable ENTORNO. Si tampoco
+    está, se usa "produccion": ante la duda, la configuración más exigente.
+    """
+    entorno_elegido = entorno or os.environ.get("ENTORNO", "produccion")
+
+    app = Flask(__name__)
+    app.config.from_object(obtener_configuracion(entorno_elegido))
+
+    # Base de datos.
+    iniciar_extensiones(app)
+
+    # Límite de tamaño de los pedidos y cabeceras de seguridad en cada respuesta.
+    aplicar_seguridad(app)
+
+    # Todos los errores salen en JSON, con el mismo formato.
+    registrar_manejadores_de_errores(app)
+
+    # Todas las rutas de la API cuelgan de /api (ej.: /api/salud).
+    app.register_blueprint(salud, url_prefix="/api")
+
+    return app

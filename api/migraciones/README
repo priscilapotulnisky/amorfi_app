@@ -1,0 +1,19 @@
+Migraciones de la base de datos (Alembic, a través de Flask-Migrate).
+
+Cada archivo de versions/ es un cambio en las tablas, en orden. Así cualquier base
+(la de tu compu, la de pruebas o la de la nube) se pone al día con un solo comando.
+
+Comandos (desde la carpeta api/):
+
+  uv run flask --app "amorfi:crear_app()" db migrate -m "descripción del cambio"
+      Compara los modelos con la base y genera el archivo de la migración.
+      Revisarlo SIEMPRE antes de aplicarlo.
+
+  uv run flask --app "amorfi:crear_app()" db upgrade
+      Aplica las migraciones pendientes.
+
+  uv run flask --app "amorfi:crear_app()" db downgrade
+      Deshace la última migración.
+
+  uv run flask --app "amorfi:crear_app()" db current
+      Muestra en qué versión está la base.
