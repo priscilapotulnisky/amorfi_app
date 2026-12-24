@@ -1,10 +1,13 @@
-"""Extensiones de Flask que usa toda la app (por ahora, la base de datos).
+"""Extensiones de Flask que usa toda la app: la base de datos y sus migraciones.
 
 Se crean acá "sueltas", sin app, y se conectan a cada app en crear_app().
 Así los modelos y repositorios pueden importar `db` sin depender de una app concreta.
 """
 
+from pathlib import Path
+
 from flask import Flask
+from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import MetaData
 from sqlalchemy.orm import DeclarativeBase
@@ -29,6 +32,11 @@ class Base(DeclarativeBase):
 
 db = SQLAlchemy(model_class=Base)
 
+# Migraciones (Alembic): el historial de cambios de las tablas.
+# La carpeta es api/migraciones (tres niveles arriba de este archivo).
+CARPETA_MIGRACIONES = Path(__file__).resolve().parents[2] / "migraciones"
+migraciones = Migrate(directory=str(CARPETA_MIGRACIONES))
+
 
 def iniciar_extensiones(app: Flask) -> None:
     """Conecta las extensiones a la app."""
@@ -36,3 +44,4 @@ def iniciar_extensiones(app: Flask) -> None:
     # Evita errores cuando la base corta conexiones que quedaron inactivas.
     app.config.setdefault("SQLALCHEMY_ENGINE_OPTIONS", {"pool_pre_ping": True})
     db.init_app(app)
+    migraciones.init_app(app, db)
