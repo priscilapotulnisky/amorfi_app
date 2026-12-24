@@ -17,8 +17,37 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "mypy>=2.5.0",
     "pytest>=9.2.0",
+    "ruff>=0.17.8",
 ]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+# Qué familias de reglas revisa ruff:
+select = [
+    "E", "W",  # estilo básico de Python (PEP 8)
+    "F",       # errores: imports o variables sin usar, nombres que no existen
+    "I",       # imports ordenados
+    "B",       # errores comunes que suelen ser bugs
+    "UP",      # usar la sintaxis moderna de Python
+    "SIM",     # código que se puede simplificar
+    "S",       # problemas de seguridad (contraseñas en el código, etc.)
+]
+
+[tool.ruff.lint.per-file-ignores]
+# En las pruebas, "assert" es justamente lo que se usa.
+"pruebas/**" = ["S101"]
+
+[tool.mypy]
+python_version = "3.13"
+# Modo estricto: todas las funciones tienen que tener sus tipos anotados,
+# y mypy no deja pasar nada "a medias".
+strict = true
+files = ["src", "pruebas"]
 
 [tool.pytest.ini_options]
 # Dónde están las pruebas.
