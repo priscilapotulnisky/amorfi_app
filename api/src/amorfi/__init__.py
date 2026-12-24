@@ -7,6 +7,7 @@ from flask import Flask
 from amorfi.configuracion import obtener_configuracion
 from amorfi.errores import registrar_manejadores_de_errores
 from amorfi.rutas.salud import salud
+from amorfi.seguridad import aplicar_seguridad
 
 
 def crear_app(entorno: str | None = None) -> Flask:
@@ -23,6 +24,9 @@ def crear_app(entorno: str | None = None) -> Flask:
 
     app = Flask(__name__)
     app.config.from_object(obtener_configuracion(entorno_elegido))
+
+    # Límite de tamaño de los pedidos y cabeceras de seguridad en cada respuesta.
+    aplicar_seguridad(app)
 
     # Todos los errores salen en JSON, con el mismo formato.
     registrar_manejadores_de_errores(app)
