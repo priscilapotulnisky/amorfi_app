@@ -4,7 +4,7 @@ from amorfi import crear_app
 
 
 def test_salud_responde_que_la_api_esta_viva() -> None:
-    cliente = crear_app().test_client()
+    cliente = crear_app("pruebas").test_client()
 
     respuesta = cliente.get("/api/salud")
 
