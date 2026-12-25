@@ -1,13 +1,16 @@
 """Comandos de la terminal propios de la app (se corren con "flask ...").
 
-Ejemplo, desde la carpeta api/:
+Ejemplos, desde la carpeta api/:
     uv run flask --app "amorfi:crear_app()" crear-administrador
+    uv run flask --app "amorfi:crear_app()" cargar-carta
 """
 
 import click
 from flask import Flask
 
+from amorfi.carta import CARTA
 from amorfi.modelos import Rol
+from amorfi.servicios.productos import cargar_carta as cargar_productos
 from amorfi.servicios.usuarios import (
     ContrasenaMuyCorta,
     ContrasenaMuyLarga,
@@ -36,6 +39,14 @@ def crear_administrador() -> None:
     click.echo(f"Listo: se creó el administrador '{usuario.nombre_usuario}'.")
 
 
+@click.command("cargar-carta")
+def cargar_carta() -> None:
+    """Carga los productos de la carta. Los que ya existen se saltean."""
+    creados, salteados = cargar_productos(CARTA)
+    click.echo(f"Listo: {creados} productos cargados, {salteados} ya existían.")
+
+
 def registrar_comandos(app: Flask) -> None:
     """Suma los comandos de la app a "flask"."""
     app.cli.add_command(crear_administrador)
+    app.cli.add_command(cargar_carta)
