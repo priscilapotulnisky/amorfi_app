@@ -1,7 +1,8 @@
-"""Casos de uso de las ventas: registrarlas (y más adelante consultarlas y anularlas)."""
+"""Casos de uso de las ventas: registrarlas, consultarlas y anularlas."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from amorfi.modelos import Categoria, ItemDeVenta, MedioDePago, Producto, TipoDeItem, Venta
 from amorfi.repositorios import productos, transaccion, ventas
@@ -83,6 +84,16 @@ class MitiMitiInvalido(ErrorDeVenta):
 
 class ItemInvalido(ErrorDeVenta):
     codigo = "item_invalido"
+
+
+class VentaNoEncontrada(Exception):
+    def __init__(self) -> None:
+        super().__init__("No existe esa venta.")
+
+
+class VentaYaAnulada(Exception):
+    def __init__(self) -> None:
+        super().__init__("Esa venta ya estaba anulada.")
 
 
 # --- Registrar ---
@@ -190,5 +201,28 @@ def registrar_venta(datos: DatosDeVenta, usuario_id: int) -> Venta:
         items=items,
     )
     ventas.agregar(venta)
+    transaccion.confirmar()
+    return venta
+
+
+def consultar_venta(id_venta: int) -> Venta:
+    """La venta con sus ítems. Lanza VentaNoEncontrada si no existe."""
+    venta = ventas.buscar_por_id(id_venta)
+    if venta is None:
+        raise VentaNoEncontrada()
+    return venta
+
+
+def anular_venta(id_venta: int, usuario_id: int) -> Venta:
+    """Marca la venta como anulada, con quién y cuándo. No se borra nada.
+
+    Una venta anulada no cuenta en la caja. Lanza VentaYaAnulada si ya lo estaba.
+    """
+    venta = consultar_venta(id_venta)
+    if venta.anulada:
+        raise VentaYaAnulada()
+
+    venta.anulada_en = datetime.now(UTC)
+    venta.anulada_por_id = usuario_id
     transaccion.confirmar()
     return venta
