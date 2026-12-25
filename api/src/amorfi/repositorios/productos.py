@@ -1,0 +1,32 @@
+"""Acceso a la tabla de productos. La única parte de la app que la lee o la escribe."""
+
+from sqlalchemy import func, select
+
+from amorfi.extensiones import db
+from amorfi.modelos import Categoria, Producto
+
+
+def buscar_por_id(id_producto: int) -> Producto | None:
+    """El producto con ese id, o None si no existe."""
+    return db.session.get(Producto, id_producto)
+
+
+def buscar_por_nombre(categoria: Categoria, nombre: str) -> Producto | None:
+    """El producto con ese nombre en esa categoría, sin distinguir mayúsculas."""
+    consulta = select(Producto).where(
+        Producto.categoria == categoria, func.lower(Producto.nombre) == nombre.lower()
+    )
+    return db.session.scalars(consulta).one_or_none()
+
+
+def listar() -> list[Producto]:
+    """Todos los productos (activos e inactivos), ordenados por categoría y nombre."""
+    consulta = select(Producto).order_by(Producto.categoria, Producto.nombre)
+    return list(db.session.scalars(consulta))
+
+
+def agregar(producto: Producto) -> Producto:
+    """Agrega un producto nuevo y lo envía a la base (sin confirmar)."""
+    db.session.add(producto)
+    db.session.flush()
+    return producto
