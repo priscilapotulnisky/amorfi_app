@@ -16,11 +16,16 @@ from flask_jwt_extended import (
 from amorfi.autenticacion import requiere_renovacion, requiere_sesion
 from amorfi.errores import respuesta_de_error
 from amorfi.esquemas.sesion import DatosDeInicioDeSesion, UsuarioEnSesion
+from amorfi.extensiones import limitador
 from amorfi.modelos import Usuario
 from amorfi.rutas.validacion import validar_json
 from amorfi.servicios import sesion as servicio_sesion
 
 sesion = Blueprint("sesion", __name__)
+
+# Intentos fallidos de login permitidos desde una misma dirección de internet.
+# Al pasarlo, la API responde 429 hasta que pase el minuto.
+LIMITE_DE_INTENTOS_FALLIDOS = "5 per minute"
 
 
 def respuesta_con_usuario(usuario: Usuario) -> Response:
@@ -28,7 +33,13 @@ def respuesta_con_usuario(usuario: Usuario) -> Response:
     return jsonify(UsuarioEnSesion.model_validate(usuario).model_dump(mode="json"))
 
 
+def fallo_el_login(respuesta: Response) -> bool:
+    """Solo cuentan los intentos fallidos: entrar bien no gasta intentos."""
+    return respuesta.status_code == 401
+
+
 @sesion.post("/sesion")
+@limitador.limit(LIMITE_DE_INTENTOS_FALLIDOS, deduct_when=fallo_el_login)
 def iniciar_sesion() -> Response | tuple[Response, int]:
     """Recibe usuario y contraseña; si son correctos, deja los tokens en las cookies."""
     datos = validar_json(DatosDeInicioDeSesion)

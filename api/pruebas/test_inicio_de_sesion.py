@@ -112,3 +112,30 @@ def test_rechaza_un_cuerpo_que_no_es_json(cliente: FlaskClient) -> None:
 
     assert respuesta.status_code == 400
     assert respuesta.get_json()["error"]["campos"] == ["cuerpo"]
+
+
+# --- Límite de intentos ---
+
+
+def test_despues_de_5_intentos_fallidos_bloquea(cliente: FlaskClient) -> None:
+    for _ in range(5):
+        assert iniciar_sesion(cliente, "ana", "contraseña equivocada").status_code == 401
+
+    respuesta = iniciar_sesion(cliente, "ana", "contraseña equivocada")
+
+    assert respuesta.status_code == 429
+    assert respuesta.get_json()["error"]["codigo"] == "demasiados_intentos"
+    assert "Retry-After" in respuesta.headers
+
+
+def test_bloqueado_no_entra_ni_con_la_contrasena_correcta(cliente: FlaskClient) -> None:
+    # Si no, alguien podría seguir probando y darse cuenta cuando acierta.
+    for _ in range(5):
+        iniciar_sesion(cliente, "ana", "contraseña equivocada")
+
+    assert iniciar_sesion(cliente, "ana", CONTRASENA).status_code == 429
+
+
+def test_entrar_bien_no_gasta_intentos(cliente: FlaskClient) -> None:
+    for _ in range(10):
+        assert iniciar_sesion(cliente, "ana", CONTRASENA).status_code == 200

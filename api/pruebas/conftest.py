@@ -9,7 +9,7 @@ from flask.testing import FlaskClient
 
 import amorfi.modelos  # noqa: F401  (registra las tablas en db.metadata)
 from amorfi import crear_app
-from amorfi.extensiones import db
+from amorfi.extensiones import db, limitador
 
 # Carga el .env para que las pruebas encuentren DATABASE_URL_PRUEBAS.
 # Flask lo hace solo con "flask run", pero pytest no.
@@ -50,5 +50,10 @@ def bd(app: Flask) -> Iterator[None]:
 
 @pytest.fixture
 def cliente(app: Flask) -> FlaskClient:
-    """Un "navegador" de prueba para hacerle pedidos a la API (guarda las cookies)."""
+    """Un "navegador" de prueba para hacerle pedidos a la API (guarda las cookies).
+
+    Antes pone en cero el contador de intentos: si no, los logins de una prueba
+    se sumarían a los de la anterior.
+    """
+    limitador.reset()
     return app.test_client()

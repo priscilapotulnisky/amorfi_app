@@ -8,6 +8,8 @@ from pathlib import Path
 
 from flask import Flask
 from flask_jwt_extended import JWTManager
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import MetaData
@@ -41,6 +43,10 @@ migraciones = Migrate(directory=str(CARPETA_MIGRACIONES))
 # Las sesiones con JWT (la configuración está en configuracion.py).
 jwt = JWTManager()
 
+# El límite de intentos. Cuenta por dirección de internet (IP) de quien hace el pedido.
+# Sin límites generales: cada ruta que lo necesite pone el suyo.
+limitador = Limiter(key_func=get_remote_address)
+
 
 def iniciar_extensiones(app: Flask) -> None:
     """Conecta las extensiones a la app."""
@@ -50,3 +56,4 @@ def iniciar_extensiones(app: Flask) -> None:
     db.init_app(app)
     migraciones.init_app(app, db)
     jwt.init_app(app)
+    limitador.init_app(app)

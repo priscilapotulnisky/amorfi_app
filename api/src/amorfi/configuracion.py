@@ -59,6 +59,13 @@ class Configuracion:
     # Las cookies duran lo mismo que su token (si no, se borrarían al cerrar el navegador).
     JWT_SESSION_COOKIE: bool = False
 
+    # --- Límite de intentos (Flask-Limiter) ---
+    # Dónde se cuentan los intentos. "memory://" sirve mientras la API corra en un solo
+    # proceso; al publicar con varios, habrá que pasar a una base compartida (Redis).
+    RATELIMIT_STORAGE_URI: str = "memory://"
+    # Agrega a la respuesta cuántos intentos quedan y cuánto esperar (Retry-After).
+    RATELIMIT_HEADERS_ENABLED: bool = True
+
 
 def leer_variable_obligatoria(nombre: str) -> str:
     """Lee una variable de entorno; si falta o está vacía, la app no arranca."""
