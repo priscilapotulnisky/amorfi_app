@@ -95,4 +95,4 @@ Front: 8 Base y login · 9 Catálogo · 10 Ventas · 11 Stock y producción · 1
 
 13 Publicar
 
-**Estado:** Etapas 1 (Base) y 2 (Usuarios y login) terminadas. Sigue la etapa 3 (Catálogo).
+**Estado:** Etapas 1 (Base), 2 (Usuarios y login) y 3 (Catálogo) terminadas. Sigue la etapa 4 (Ventas).
