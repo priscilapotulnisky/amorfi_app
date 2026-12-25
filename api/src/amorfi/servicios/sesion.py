@@ -42,14 +42,17 @@ def nuevo_id_de_sesion() -> str:
     return uuid4().hex
 
 
-def usuario_activo(id_usuario: int) -> Usuario | None:
-    """El usuario si existe y sigue activo; si no, None.
+def usuario_de_la_sesion(id_usuario: int, version_de_credenciales: int | None) -> Usuario | None:
+    """El dueño de la sesión, si la sesión sigue valiendo; si no, None.
 
-    Se consulta en cada pedido: así, si un administrador desactiva a alguien,
-    su sesión deja de servir en ese mismo momento.
+    Se consulta en cada pedido. La sesión deja de valer en ese mismo momento si el
+    usuario ya no existe, si se lo desactivó o si se le cambió la contraseña después
+    de iniciarla (su versión de credenciales ya no coincide).
     """
     usuario = usuarios.buscar_por_id(id_usuario)
     if usuario is None or not usuario.activo:
+        return None
+    if usuario.version_de_credenciales != version_de_credenciales:
         return None
     return usuario
 

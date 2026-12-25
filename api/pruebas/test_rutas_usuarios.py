@@ -3,6 +3,7 @@
 from typing import Any
 
 import pytest
+from flask import Flask
 from flask.testing import FlaskClient
 from werkzeug.test import TestResponse
 
@@ -137,3 +138,143 @@ def test_crear_sin_codigo_csrf_se_rechaza(cliente: FlaskClient) -> None:
 
     assert respuesta.status_code == 403
     assert respuesta.get_json()["error"]["codigo"] == "csrf_invalido"
+
+
+# --- Modificar ---
+
+
+def id_de(cliente: FlaskClient, nombre_usuario: str) -> int:
+    """El id de un usuario, buscado en la lista (como lo haría el front)."""
+    lista = cliente.get("/api/usuarios").get_json()
+    identificador: int = next(u["id"] for u in lista if u["nombre_usuario"] == nombre_usuario)
+    return identificador
+
+
+def con_csrf(cliente: FlaskClient) -> dict[str, str]:
+    csrf = cliente.get_cookie("csrf_access_token")
+    return {"X-CSRF-TOKEN": csrf.value} if csrf else {}
+
+
+def modificar(cliente: FlaskClient, id_usuario: int, datos: Any) -> TestResponse:
+    return cliente.patch(f"/api/usuarios/{id_usuario}", json=datos, headers=con_csrf(cliente))
+
+
+def cambiar_contrasena(cliente: FlaskClient, id_usuario: int, contrasena: str) -> TestResponse:
+    return cliente.put(
+        f"/api/usuarios/{id_usuario}/contrasena",
+        json={"contrasena": contrasena},
+        headers=con_csrf(cliente),
+    )
+
+
+def test_modificar_cambia_solo_lo_que_se_manda(cliente: FlaskClient) -> None:
+    entrar_como(cliente, "admin")
+
+    respuesta = modificar(cliente, id_de(cliente, "empleado"), {"rol": "administrador"})
+
+    assert respuesta.status_code == 200
+    datos = respuesta.get_json()
+    assert datos["rol"] == "administrador"
+    assert datos["nombre"] == "Empleado"
+    assert datos["activo"] is True
+
+
+def test_un_usuario_desactivado_no_puede_entrar(cliente: FlaskClient) -> None:
+    entrar_como(cliente, "admin")
+
+    assert modificar(cliente, id_de(cliente, "empleado"), {"activo": False}).status_code == 200
+    assert entrar_como(cliente, "empleado") == 401
+
+
+def test_el_administrador_puede_cambiarse_el_nombre(cliente: FlaskClient) -> None:
+    entrar_como(cliente, "admin")
+
+    respuesta = modificar(cliente, id_de(cliente, "admin"), {"nombre": "Nuevo nombre"})
+
+    assert respuesta.status_code == 200
+
+
+@pytest.mark.parametrize(
+    "cambio", [{"activo": False}, {"rol": "empleado"}], ids=["desactivarse", "sacarse_el_rol"]
+)
+def test_el_administrador_no_puede_quitarse_permisos(
+    cliente: FlaskClient, cambio: dict[str, Any]
+) -> None:
+    entrar_como(cliente, "admin")
+
+    respuesta = modificar(cliente, id_de(cliente, "admin"), cambio)
+
+    assert respuesta.status_code == 409
+    assert respuesta.get_json()["error"]["codigo"] == "no_puede_quitarse_permisos"
+
+
+def test_modificar_sin_cambios_se_rechaza(cliente: FlaskClient) -> None:
+    entrar_como(cliente, "admin")
+
+    assert modificar(cliente, id_de(cliente, "empleado"), {}).status_code == 400
+
+
+def test_modificar_un_usuario_que_no_existe_da_404(cliente: FlaskClient) -> None:
+    entrar_como(cliente, "admin")
+
+    respuesta = modificar(cliente, 999_999, {"nombre": "Nadie"})
+
+    assert respuesta.status_code == 404
+    assert respuesta.get_json()["error"]["codigo"] == "usuario_no_encontrado"
+
+
+def test_un_empleado_no_puede_modificar_usuarios(cliente: FlaskClient) -> None:
+    entrar_como(cliente, "admin")
+    id_admin = id_de(cliente, "admin")
+    entrar_como(cliente, "empleado")
+
+    assert modificar(cliente, id_admin, {"activo": False}).status_code == 403
+
+
+# --- Cambiar la contraseña ---
+
+
+def test_cambiar_la_contrasena(cliente: FlaskClient) -> None:
+    entrar_como(cliente, "admin")
+    nueva = "contraseña nueva de prueba"
+
+    assert cambiar_contrasena(cliente, id_de(cliente, "empleado"), nueva).status_code == 204
+    assert entrar_como(cliente, "empleado") == 401
+    assert entrar_como(cliente, "empleado", nueva) == 200
+
+
+def test_cambiar_la_contrasena_corta_las_sesiones_abiertas(
+    app: Flask, cliente: FlaskClient
+) -> None:
+    # El empleado entra desde otro "navegador"...
+    cliente_empleado = app.test_client()
+    entrar_como(cliente_empleado, "empleado")
+    assert cliente_empleado.get("/api/sesion").status_code == 200
+
+    # ...el administrador le cambia la contraseña...
+    entrar_como(cliente, "admin")
+    cambiar_contrasena(cliente, id_de(cliente, "empleado"), "contraseña nueva de prueba")
+
+    # ...y su sesión deja de servir, incluso para renovarla.
+    respuesta = cliente_empleado.get("/api/sesion")
+    assert respuesta.status_code == 401
+    assert respuesta.get_json()["error"]["codigo"] == "sesion_cerrada"
+    csrf = cliente_empleado.get_cookie("csrf_refresh_token")
+    assert csrf is not None
+    renovar = cliente_empleado.post("/api/sesion/renovar", headers={"X-CSRF-TOKEN": csrf.value})
+    assert renovar.status_code == 401
+
+
+def test_una_contrasena_nueva_corta_se_rechaza(cliente: FlaskClient) -> None:
+    entrar_como(cliente, "admin")
+
+    respuesta = cambiar_contrasena(cliente, id_de(cliente, "empleado"), "corta")
+
+    assert respuesta.status_code == 400
+    assert respuesta.get_json()["error"]["campos"] == ["contrasena"]
+
+
+def test_cambiar_la_contrasena_de_un_usuario_que_no_existe_da_404(cliente: FlaskClient) -> None:
+    entrar_como(cliente, "admin")
+
+    assert cambiar_contrasena(cliente, 999_999, "contraseña nueva de prueba").status_code == 404

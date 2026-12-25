@@ -51,10 +51,14 @@ def iniciar_sesion() -> Response | tuple[Response, int]:
             "credenciales_invalidas", "Usuario o contraseña incorrectos.", 401
         )
 
-    # Dentro de los tokens van el id del usuario ("identidad") y el id de esta sesión,
-    # que es lo que se anota al cerrarla.
+    # Dentro de los tokens van el id del usuario ("identidad"), el id de esta sesión
+    # (lo que se anota al cerrarla) y la versión de sus credenciales (si cambia la
+    # contraseña, estos tokens dejan de servir).
     identidad = str(usuario.id)
-    datos_extra = {"sesion": servicio_sesion.nuevo_id_de_sesion()}
+    datos_extra = {
+        "sesion": servicio_sesion.nuevo_id_de_sesion(),
+        "version": usuario.version_de_credenciales,
+    }
     respuesta = respuesta_con_usuario(usuario)
     set_access_cookies(
         respuesta, create_access_token(identity=identidad, additional_claims=datos_extra)
@@ -82,7 +86,8 @@ def renovar_sesion() -> Response:
     contenido = get_jwt()
     respuesta = respuesta_con_usuario(get_current_user())
     nuevo_acceso = create_access_token(
-        identity=contenido["sub"], additional_claims={"sesion": contenido["sesion"]}
+        identity=contenido["sub"],
+        additional_claims={"sesion": contenido["sesion"], "version": contenido["version"]},
     )
     set_access_cookies(respuesta, nuevo_acceso)
     return respuesta

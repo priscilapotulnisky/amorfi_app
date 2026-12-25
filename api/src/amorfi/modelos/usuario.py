@@ -55,6 +55,10 @@ class Usuario(Base):
     # Los usuarios no se borran: se desactivan (para no romper el historial de ventas).
     activo: Mapped[bool] = mapped_column(default=True, server_default="true")
 
+    # Aumenta cada vez que cambia la contraseña. Viaja dentro de los tokens: un token
+    # con un número viejo es de antes del cambio y ya no sirve.
+    version_de_credenciales: Mapped[int] = mapped_column(default=0, server_default="0")
+
     # Lo completa la base al crear el usuario, con zona horaria.
     creado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

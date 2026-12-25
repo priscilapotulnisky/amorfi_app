@@ -32,8 +32,9 @@ def token_revocado(_cabecera: Contenido, contenido: Contenido) -> bool:
 
 @jwt.user_lookup_loader
 def buscar_usuario(_cabecera: Contenido, contenido: Contenido) -> Usuario | None:
-    """El usuario dueño del token. Si ya no existe o se desactivó, el token no sirve."""
-    return servicio_sesion.usuario_activo(int(contenido["sub"]))
+    """El usuario dueño del token. Si ya no existe, se desactivó o cambió su contraseña
+    después de iniciar la sesión, el token no sirve."""
+    return servicio_sesion.usuario_de_la_sesion(int(contenido["sub"]), contenido.get("version"))
 
 
 # --- Decoradores para las rutas ---
