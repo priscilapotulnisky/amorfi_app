@@ -78,9 +78,11 @@ rutas → servicios → repositorios → modelos
 - Miti miti: solo pizzas, cualquier par. (mitad de una + mitad de otra) redondeado hacia arriba
   a múltiplo de $500. No entra en promos.
 - Empanadas: comunes $2200, especiales $2500 (Carne braseada, Cheeseburger, Bondiola). Precios editables.
-  Docena $25000: solo 12 comunes y en efectivo.
+  Docena $25000: 12 comunes (gustos mezclados) y solo en efectivo; por transferencia se cobran sueltas.
 - Promos 1 a 8 de la carta: se detectan solas y se aplica la combinación más barata.
-  Las promos 7 y 8 llevan solo empanadas comunes.
+  Las promos 7 y 8 llevan empanadas comunes (cualquier combinación de gustos, nunca especiales).
+  Las promos se guardan en la base: el administrador cambia sus precios o las desactiva.
+  El descuento manual se aplica después de las promos.
 - Postres: $6000 efectivo / $6500 transferencia. El resto, mismo precio en los dos medios.
 - Fatay (de carne): $3500, mismo precio en los dos medios.
 - Categoría "otro" para productos fijos fuera de la carta (bebidas, etc.).
