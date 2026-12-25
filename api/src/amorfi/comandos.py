@@ -8,7 +8,7 @@ Ejemplos, desde la carpeta api/:
 import click
 from flask import Flask
 
-from amorfi.carta import CARTA
+from amorfi.datos_iniciales import leer_carta
 from amorfi.modelos import Rol
 from amorfi.servicios.productos import cargar_carta as cargar_productos
 from amorfi.servicios.usuarios import (
@@ -41,8 +41,8 @@ def crear_administrador() -> None:
 
 @click.command("cargar-carta")
 def cargar_carta() -> None:
-    """Carga los productos de la carta. Los que ya existen se saltean."""
-    creados, salteados = cargar_productos(CARTA)
+    """Carga los productos de la carta (datos/carta.json). Los que ya existen se saltean."""
+    creados, salteados = cargar_productos(leer_carta())
     click.echo(f"Listo: {creados} productos cargados, {salteados} ya existían.")
 
 
