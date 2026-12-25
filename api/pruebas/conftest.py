@@ -3,6 +3,7 @@
 from collections.abc import Iterator
 
 import pytest
+from argon2 import PasswordHasher
 from dotenv import load_dotenv
 from flask import Flask
 from flask.testing import FlaskClient
@@ -10,10 +11,26 @@ from flask.testing import FlaskClient
 import amorfi.modelos  # noqa: F401  (registra las tablas en db.metadata)
 from amorfi import crear_app
 from amorfi.extensiones import db, limitador
+from amorfi.servicios import contrasenas
 
 # Carga el .env para que las pruebas encuentren DATABASE_URL_PRUEBAS.
 # Flask lo hace solo con "flask run", pero pytest no.
 load_dotenv()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def argon2_liviano() -> Iterator[None]:
+    """En las pruebas, Argon2 usa el mínimo de tiempo y memoria.
+
+    En la app real cada hash tarda una fracción de segundo a propósito (para que adivinar
+    contraseñas sea impracticable). Acá eso solo haría lentas las pruebas, y lo que se
+    prueba es la lógica, no la fuerza del hash. Solo cambia mientras corren las pruebas:
+    el código de la app no se toca.
+    """
+    liviano = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1)
+    with pytest.MonkeyPatch.context() as parche:
+        parche.setattr(contrasenas, "_hasheador", liviano)
+        yield
 
 
 @pytest.fixture(scope="session")
