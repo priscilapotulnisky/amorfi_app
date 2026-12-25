@@ -8,5 +8,16 @@ from amorfi.modelos.medio_de_pago import MedioDePago
 from amorfi.modelos.producto import Categoria, Producto
 from amorfi.modelos.sesion_cerrada import SesionCerrada
 from amorfi.modelos.usuario import Rol, Usuario
+from amorfi.modelos.venta import ItemDeVenta, TipoDeItem, Venta
 
-__all__ = ["Categoria", "MedioDePago", "Producto", "Rol", "SesionCerrada", "Usuario"]
+__all__ = [
+    "Categoria",
+    "ItemDeVenta",
+    "MedioDePago",
+    "Producto",
+    "Rol",
+    "SesionCerrada",
+    "TipoDeItem",
+    "Usuario",
+    "Venta",
+]
