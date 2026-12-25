@@ -1,4 +1,4 @@
-"""Casos de uso del catálogo: listar y crear productos, y cargar la carta."""
+"""Casos de uso del catálogo: listar, crear y modificar productos, y cargar la carta."""
 
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -14,6 +14,13 @@ class PrecioInvalido(Exception):
 
     def __init__(self) -> None:
         super().__init__("Los precios tienen que ser mayores que cero.")
+
+
+class ProductoNoEncontrado(Exception):
+    """No hay ningún producto con ese id."""
+
+    def __init__(self) -> None:
+        super().__init__("No existe ese producto.")
 
 
 class ProductoRepetido(Exception):
@@ -46,8 +53,7 @@ def crear_producto(datos: DatosDeProducto) -> Producto:
     Lanza PrecioInvalido si algún precio no es mayor que cero, y ProductoRepetido si ya
     hay uno con ese nombre en la categoría (sin distinguir mayúsculas).
     """
-    if datos.precio_efectivo <= 0 or datos.precio_transferencia <= 0:
-        raise PrecioInvalido()
+    controlar_precios(datos.precio_efectivo, datos.precio_transferencia)
 
     nombre = datos.nombre.strip()
     if productos.buscar_por_nombre(datos.categoria, nombre) is not None:
@@ -70,6 +76,75 @@ def crear_producto(datos: DatosDeProducto) -> Producto:
 
     transaccion.confirmar()
     return producto
+
+
+def controlar_precios(*precios: int | None) -> None:
+    """Lanza PrecioInvalido si alguno de los precios indicados no es mayor que cero."""
+    if any(precio is not None and precio <= 0 for precio in precios):
+        raise PrecioInvalido()
+
+
+def modificar_producto(
+    id_producto: int,
+    nombre: str | None = None,
+    descripcion: str | None = None,
+    precio_efectivo: int | None = None,
+    precio_transferencia: int | None = None,
+    activo: bool | None = None,
+) -> Producto:
+    """Cambia los datos de un producto. None = no cambiar.
+
+    Para borrar la descripción se manda un texto vacío. La categoría no se cambia: de
+    ella dependen las promos y la docena (si hace falta, se crea otro producto).
+    Cambiar un precio no afecta las ventas ya hechas: cada venta guarda lo que cobró.
+    """
+    controlar_precios(precio_efectivo, precio_transferencia)
+
+    producto = productos.buscar_por_id(id_producto)
+    if producto is None:
+        raise ProductoNoEncontrado()
+
+    if nombre is not None:
+        nombre = nombre.strip()
+        otro = productos.buscar_por_nombre(producto.categoria, nombre)
+        if otro is not None and otro.id != producto.id:
+            raise ProductoRepetido(nombre)
+        producto.nombre = nombre
+    if descripcion is not None:
+        producto.descripcion = descripcion.strip() or None
+    if precio_efectivo is not None:
+        producto.precio_efectivo = precio_efectivo
+    if precio_transferencia is not None:
+        producto.precio_transferencia = precio_transferencia
+    if activo is not None:
+        producto.activo = activo
+
+    try:
+        transaccion.confirmar()
+    except IntegrityError:
+        # Otro producto tomó ese nombre al mismo tiempo: lo frena la regla de la base.
+        transaccion.deshacer()
+        raise ProductoRepetido(producto.nombre) from None
+    return producto
+
+
+def cambiar_precios_de_categoria(
+    categoria: Categoria, precio_efectivo: int, precio_transferencia: int
+) -> int:
+    """Pone el mismo precio a todos los productos activos de una categoría.
+
+    Los inactivos no se tocan (si se reactivan, se les pone el precio a mano).
+    Devuelve cuántos productos cambió.
+    """
+    controlar_precios(precio_efectivo, precio_transferencia)
+
+    lista = productos.listar_activos_de_categoria(categoria)
+    for producto in lista:
+        producto.precio_efectivo = precio_efectivo
+        producto.precio_transferencia = precio_transferencia
+
+    transaccion.confirmar()
+    return len(lista)
 
 
 def cargar_carta(carta: Iterable[DatosDeProducto]) -> tuple[int, int]:

@@ -27,6 +27,12 @@ def listar(solo_activos: bool = False) -> list[Producto]:
     return list(db.session.scalars(consulta))
 
 
+def listar_activos_de_categoria(categoria: Categoria) -> list[Producto]:
+    """Los productos activos de una categoría."""
+    consulta = select(Producto).where(Producto.categoria == categoria, Producto.activo)
+    return list(db.session.scalars(consulta))
+
+
 def agregar(producto: Producto) -> Producto:
     """Agrega un producto nuevo y lo envía a la base (sin confirmar)."""
     db.session.add(producto)

@@ -5,6 +5,7 @@ from typing import Any
 import pytest
 from ayudantes import CONTRASENA, entrar_como, enviar
 from flask.testing import FlaskClient
+from werkzeug.test import TestResponse
 
 from amorfi.modelos import Categoria, Rol
 from amorfi.repositorios import transaccion
@@ -118,3 +119,154 @@ def test_un_empleado_no_puede_crear_productos(cliente: FlaskClient) -> None:
     entrar_como(cliente, "empleado")
 
     assert enviar(cliente, "POST", "/api/productos", BEBIDA).status_code == 403
+
+
+# --- Modificar ---
+
+
+def id_de(cliente: FlaskClient, nombre: str) -> int:
+    lista = cliente.get("/api/productos").get_json()
+    identificador: int = next(p["id"] for p in lista if p["nombre"] == nombre)
+    return identificador
+
+
+def modificar(cliente: FlaskClient, id_producto: int, datos: Any) -> TestResponse:
+    return enviar(cliente, "PATCH", f"/api/productos/{id_producto}", datos)
+
+
+def test_modificar_cambia_solo_lo_que_se_manda(cliente: FlaskClient) -> None:
+    entrar_como(cliente, "admin")
+
+    respuesta = modificar(cliente, id_de(cliente, "Muzzarella"), {"precio_efectivo": 9000})
+
+    assert respuesta.status_code == 200
+    datos = respuesta.get_json()
+    assert datos["precio_efectivo"] == 9000
+    assert datos["precio_transferencia"] == 8500
+    assert datos["nombre"] == "Muzzarella"
+
+
+def test_poner_y_borrar_la_descripcion(cliente: FlaskClient) -> None:
+    entrar_como(cliente, "admin")
+    id_muzza = id_de(cliente, "Muzzarella")
+
+    assert modificar(cliente, id_muzza, {"descripcion": "salsa"}).get_json()["descripcion"] == (
+        "salsa"
+    )
+    assert modificar(cliente, id_muzza, {"descripcion": ""}).get_json()["descripcion"] is None
+
+
+def test_un_producto_desactivado_no_lo_ve_el_empleado(cliente: FlaskClient) -> None:
+    entrar_como(cliente, "admin")
+    modificar(cliente, id_de(cliente, "Muzzarella"), {"activo": False})
+
+    entrar_como(cliente, "empleado")
+
+    assert nombres(cliente) == []
+
+
+def test_un_nombre_que_ya_usa_otro_producto_da_409(cliente: FlaskClient) -> None:
+    entrar_como(cliente, "admin")
+
+    respuesta = modificar(cliente, id_de(cliente, "Muzzarella"), {"nombre": "VIEJA"})
+
+    assert respuesta.status_code == 409
+    assert respuesta.get_json()["error"]["codigo"] == "producto_repetido"
+
+
+def test_se_puede_cambiar_solo_las_mayusculas_del_nombre(cliente: FlaskClient) -> None:
+    entrar_como(cliente, "admin")
+
+    respuesta = modificar(cliente, id_de(cliente, "Muzzarella"), {"nombre": "MUZZARELLA"})
+
+    assert respuesta.status_code == 200
+
+
+@pytest.mark.parametrize(
+    "datos",
+    [{}, {"categoria": "postre"}, {"precio_efectivo": 0}],
+    ids=["sin_cambios", "categoria", "precio_cero"],
+)
+def test_modificar_rechaza_datos_invalidos(cliente: FlaskClient, datos: dict[str, Any]) -> None:
+    entrar_como(cliente, "admin")
+
+    assert modificar(cliente, id_de(cliente, "Muzzarella"), datos).status_code == 400
+
+
+def test_modificar_un_producto_que_no_existe_da_404(cliente: FlaskClient) -> None:
+    entrar_como(cliente, "admin")
+
+    respuesta = modificar(cliente, 999_999, {"activo": False})
+
+    assert respuesta.status_code == 404
+    assert respuesta.get_json()["error"]["codigo"] == "producto_no_encontrado"
+
+
+def test_un_empleado_no_puede_modificar_productos(cliente: FlaskClient) -> None:
+    entrar_como(cliente, "empleado")
+    id_muzza = id_de(cliente, "Muzzarella")
+
+    assert modificar(cliente, id_muzza, {"precio_efectivo": 1}).status_code == 403
+
+
+# --- Precios por categoría ---
+
+
+def cambiar_precios(cliente: FlaskClient, datos: Any) -> TestResponse:
+    return enviar(cliente, "PATCH", "/api/productos/precios", datos)
+
+
+def test_cambiar_los_precios_de_una_categoria(cliente: FlaskClient) -> None:
+    crear_producto(DatosDeProducto("Carne", Categoria.EMPANADA_COMUN, 2200, 2200))
+    crear_producto(DatosDeProducto("Pollo", Categoria.EMPANADA_COMUN, 2200, 2200))
+    entrar_como(cliente, "admin")
+
+    respuesta = cambiar_precios(
+        cliente,
+        {"categoria": "empanada_comun", "precio_efectivo": 2400, "precio_transferencia": 2500},
+    )
+
+    assert respuesta.status_code == 200
+    assert respuesta.get_json() == {"categoria": "empanada_comun", "productos_actualizados": 2}
+    precios = {
+        p["nombre"]: (p["precio_efectivo"], p["precio_transferencia"])
+        for p in cliente.get("/api/productos").get_json()
+    }
+    assert precios == {
+        "Carne": (2400, 2500),
+        "Pollo": (2400, 2500),
+        # Las otras categorías y los inactivos no se tocan.
+        "Muzzarella": (8000, 8500),
+        "Vieja": (1000, 1000),
+    }
+
+
+def test_los_productos_inactivos_no_cambian_de_precio(cliente: FlaskClient) -> None:
+    entrar_como(cliente, "admin")
+
+    respuesta = cambiar_precios(
+        cliente, {"categoria": "pizza", "precio_efectivo": 9000, "precio_transferencia": 9500}
+    )
+
+    assert respuesta.get_json()["productos_actualizados"] == 1
+
+
+def test_cambiar_precios_rechaza_un_precio_invalido(cliente: FlaskClient) -> None:
+    entrar_como(cliente, "admin")
+
+    respuesta = cambiar_precios(
+        cliente, {"categoria": "pizza", "precio_efectivo": 0, "precio_transferencia": 9500}
+    )
+
+    assert respuesta.status_code == 400
+    assert respuesta.get_json()["error"]["campos"] == ["precio_efectivo"]
+
+
+def test_un_empleado_no_puede_cambiar_precios(cliente: FlaskClient) -> None:
+    entrar_como(cliente, "empleado")
+
+    respuesta = cambiar_precios(
+        cliente, {"categoria": "pizza", "precio_efectivo": 1, "precio_transferencia": 1}
+    )
+
+    assert respuesta.status_code == 403

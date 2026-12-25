@@ -1,6 +1,6 @@
 """La forma de los datos del catálogo: lo que entra y lo que sale."""
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from amorfi.esquemas.comun import Precio, TextoSinEspaciosEnLosBordes
 from amorfi.modelos import Categoria
@@ -13,6 +13,37 @@ class DatosDeProductoNuevo(BaseModel):
 
     nombre: TextoSinEspaciosEnLosBordes = Field(min_length=1, max_length=100)
     descripcion: TextoSinEspaciosEnLosBordes | None = Field(default=None, max_length=300)
+    categoria: Categoria
+    precio_efectivo: Precio
+    precio_transferencia: Precio
+
+
+class DatosDeCambioDeProducto(BaseModel):
+    """Lo que manda el front para modificar un producto: solo los campos que cambian.
+
+    La categoría no se puede cambiar. Para borrar la descripción, se manda "".
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    nombre: TextoSinEspaciosEnLosBordes | None = Field(default=None, min_length=1, max_length=100)
+    descripcion: TextoSinEspaciosEnLosBordes | None = Field(default=None, max_length=300)
+    precio_efectivo: Precio | None = None
+    precio_transferencia: Precio | None = None
+    activo: bool | None = None
+
+    @model_validator(mode="after")
+    def controlar_que_haya_algun_cambio(self) -> "DatosDeCambioDeProducto":
+        if all(valor is None for valor in self.model_dump().values()):
+            raise ValueError("No se indicó ningún cambio.")
+        return self
+
+
+class DatosDeCambioDePrecios(BaseModel):
+    """El precio nuevo para todos los productos activos de una categoría."""
+
+    model_config = ConfigDict(extra="forbid")
+
     categoria: Categoria
     precio_efectivo: Precio
     precio_transferencia: Precio
