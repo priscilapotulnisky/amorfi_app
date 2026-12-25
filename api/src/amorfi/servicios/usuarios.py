@@ -8,6 +8,8 @@ from amorfi.servicios.contrasenas import hashear_contrasena
 
 # Con 12 caracteres ya cuesta mucho adivinarla; una frase como "pizza de muzza 2026" cumple.
 LARGO_MINIMO_CONTRASENA = 12
+# Tope para que nadie mande una contraseña enorme y haga trabajar de más a Argon2.
+LARGO_MAXIMO_CONTRASENA = 128
 
 
 class ContrasenaMuyCorta(Exception):
@@ -16,6 +18,15 @@ class ContrasenaMuyCorta(Exception):
     def __init__(self) -> None:
         super().__init__(
             f"La contraseña tiene que tener al menos {LARGO_MINIMO_CONTRASENA} caracteres."
+        )
+
+
+class ContrasenaMuyLarga(Exception):
+    """La contraseña pasa el largo máximo."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            f"La contraseña puede tener como máximo {LARGO_MAXIMO_CONTRASENA} caracteres."
         )
 
 
@@ -36,11 +47,13 @@ def crear_usuario(nombre_usuario: str, nombre: str, contrasena: str, rol: Rol) -
     """Crea un usuario nuevo y lo guarda.
 
     La contraseña llega en texto plano y se guarda solo su hash.
-    Lanza ContrasenaMuyCorta si no llega al largo mínimo y
+    Lanza ContrasenaMuyCorta o ContrasenaMuyLarga si no respeta los largos, y
     NombreDeUsuarioEnUso si el nombre de usuario ya existe.
     """
     if len(contrasena) < LARGO_MINIMO_CONTRASENA:
         raise ContrasenaMuyCorta()
+    if len(contrasena) > LARGO_MAXIMO_CONTRASENA:
+        raise ContrasenaMuyLarga()
 
     nombre_usuario = normalizar_nombre_usuario(nombre_usuario)
 

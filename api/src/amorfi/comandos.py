@@ -8,7 +8,12 @@ import click
 from flask import Flask
 
 from amorfi.modelos import Rol
-from amorfi.servicios.usuarios import ContrasenaMuyCorta, NombreDeUsuarioEnUso, crear_usuario
+from amorfi.servicios.usuarios import (
+    ContrasenaMuyCorta,
+    ContrasenaMuyLarga,
+    NombreDeUsuarioEnUso,
+    crear_usuario,
+)
 
 
 @click.command("crear-administrador")
@@ -24,7 +29,7 @@ def crear_administrador() -> None:
 
     try:
         usuario = crear_usuario(nombre_usuario, nombre, contrasena, Rol.ADMINISTRADOR)
-    except (ContrasenaMuyCorta, NombreDeUsuarioEnUso) as error:
+    except (ContrasenaMuyCorta, ContrasenaMuyLarga, NombreDeUsuarioEnUso) as error:
         # ClickException muestra el mensaje sin el detalle técnico y termina con error.
         raise click.ClickException(str(error)) from None
 

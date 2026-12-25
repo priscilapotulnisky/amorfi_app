@@ -5,6 +5,7 @@ from collections.abc import Iterator
 import pytest
 from dotenv import load_dotenv
 from flask import Flask
+from flask.testing import FlaskClient
 
 import amorfi.modelos  # noqa: F401  (registra las tablas en db.metadata)
 from amorfi import crear_app
@@ -45,3 +46,9 @@ def bd(app: Flask) -> Iterator[None]:
         for tabla in reversed(db.metadata.sorted_tables):
             db.session.execute(tabla.delete())
         db.session.commit()
+
+
+@pytest.fixture
+def cliente(app: Flask) -> FlaskClient:
+    """Un "navegador" de prueba para hacerle pedidos a la API (guarda las cookies)."""
+    return app.test_client()

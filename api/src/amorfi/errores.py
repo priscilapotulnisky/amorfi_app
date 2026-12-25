@@ -26,9 +26,22 @@ ERRORES_HTTP: dict[int, tuple[str, str]] = {
 ERROR_INTERNO = ("error_interno", "Ocurrió un error inesperado. Probá de nuevo en un rato.")
 
 
-def respuesta_de_error(codigo: str, mensaje: str, estado: int) -> tuple[Response, int]:
-    """Arma una respuesta de error con el formato común."""
-    return jsonify(error={"codigo": codigo, "mensaje": mensaje}), estado
+class DatosInvalidos(Exception):
+    """Los datos que mandó el cliente no cumplen el esquema (falta un campo, sobra uno...).
+
+    "campos" dice cuáles están mal, para que el front pueda marcarlos.
+    """
+
+    def __init__(self, campos: list[str]) -> None:
+        super().__init__(f"Datos inválidos en: {', '.join(campos)}")
+        self.campos = campos
+
+
+def respuesta_de_error(
+    codigo: str, mensaje: str, estado: int, **extra: object
+) -> tuple[Response, int]:
+    """Arma una respuesta de error con el formato común (más datos extra, si hacen falta)."""
+    return jsonify(error={"codigo": codigo, "mensaje": mensaje, **extra}), estado
 
 
 def registrar_manejadores_de_errores(app: Flask) -> None:
@@ -40,6 +53,11 @@ def registrar_manejadores_de_errores(app: Flask) -> None:
         estado = error.code or 500
         codigo, mensaje = ERRORES_HTTP.get(estado, ERROR_INTERNO)
         return respuesta_de_error(codigo, mensaje, estado)
+
+    @app.errorhandler(DatosInvalidos)
+    def manejar_datos_invalidos(error: DatosInvalidos) -> tuple[Response, int]:
+        codigo, mensaje = ERRORES_HTTP[400]
+        return respuesta_de_error(codigo, mensaje, 400, campos=error.campos)
 
     @app.errorhandler(Exception)
     def manejar_error_inesperado(error: Exception) -> tuple[Response, int]:

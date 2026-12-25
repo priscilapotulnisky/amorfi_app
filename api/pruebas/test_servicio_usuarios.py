@@ -6,8 +6,10 @@ from amorfi.modelos import Rol
 from amorfi.repositorios import transaccion, usuarios
 from amorfi.servicios.contrasenas import verificar_contrasena
 from amorfi.servicios.usuarios import (
+    LARGO_MAXIMO_CONTRASENA,
     LARGO_MINIMO_CONTRASENA,
     ContrasenaMuyCorta,
+    ContrasenaMuyLarga,
     NombreDeUsuarioEnUso,
     crear_usuario,
     normalizar_nombre_usuario,
@@ -65,6 +67,11 @@ def test_acepta_una_contrasena_del_largo_minimo() -> None:
     usuario = crear_usuario("ana", "Ana", "x" * LARGO_MINIMO_CONTRASENA, Rol.EMPLEADO)
 
     assert usuario.id is not None
+
+
+def test_rechaza_una_contrasena_mas_larga_que_el_maximo() -> None:
+    with pytest.raises(ContrasenaMuyLarga):
+        crear_usuario("ana", "Ana", "x" * (LARGO_MAXIMO_CONTRASENA + 1), Rol.EMPLEADO)
 
 
 def test_dos_creaciones_a_la_vez_dan_el_mismo_error(monkeypatch: pytest.MonkeyPatch) -> None:
