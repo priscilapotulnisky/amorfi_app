@@ -7,6 +7,7 @@ Así los modelos y repositorios pueden importar `db` sin depender de una app con
 from pathlib import Path
 
 from flask import Flask
+from flask_jwt_extended import JWTManager
 from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import MetaData
@@ -37,6 +38,9 @@ db = SQLAlchemy(model_class=Base)
 CARPETA_MIGRACIONES = Path(__file__).resolve().parents[2] / "migraciones"
 migraciones = Migrate(directory=str(CARPETA_MIGRACIONES))
 
+# Las sesiones con JWT (la configuración está en configuracion.py).
+jwt = JWTManager()
+
 
 def iniciar_extensiones(app: Flask) -> None:
     """Conecta las extensiones a la app."""
@@ -45,3 +49,4 @@ def iniciar_extensiones(app: Flask) -> None:
     app.config.setdefault("SQLALCHEMY_ENGINE_OPTIONS", {"pool_pre_ping": True})
     db.init_app(app)
     migraciones.init_app(app, db)
+    jwt.init_app(app)
