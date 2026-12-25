@@ -1,9 +1,11 @@
-"""Inicio de sesión: comprobar quién es quien dice ser."""
+"""La sesión: comprobar quién es quien dice ser, y cerrar sesiones."""
 
+from datetime import datetime
 from functools import cache
+from uuid import uuid4
 
 from amorfi.modelos import Usuario
-from amorfi.repositorios import usuarios
+from amorfi.repositorios import sesiones_cerradas, transaccion, usuarios
 from amorfi.servicios.contrasenas import hashear_contrasena, verificar_contrasena
 from amorfi.servicios.usuarios import normalizar_nombre_usuario
 
@@ -33,3 +35,36 @@ def autenticar(nombre_usuario: str, contrasena: str) -> Usuario | None:
         return None
 
     return usuario
+
+
+def nuevo_id_de_sesion() -> str:
+    """Un identificador al azar para una sesión nueva (imposible de adivinar)."""
+    return uuid4().hex
+
+
+def usuario_activo(id_usuario: int) -> Usuario | None:
+    """El usuario si existe y sigue activo; si no, None.
+
+    Se consulta en cada pedido: así, si un administrador desactiva a alguien,
+    su sesión deja de servir en ese mismo momento.
+    """
+    usuario = usuarios.buscar_por_id(id_usuario)
+    if usuario is None or not usuario.activo:
+        return None
+    return usuario
+
+
+def sesion_cerrada(id_sesion: str) -> bool:
+    """Dice si esa sesión ya se cerró."""
+    return sesiones_cerradas.esta_cerrada(id_sesion)
+
+
+def cerrar_sesion(id_sesion: str, usuario_id: int, vencia_en: datetime) -> None:
+    """Anota la sesión como cerrada: desde ahora, sus tokens se rechazan.
+
+    Si ya estaba cerrada (por ejemplo, se tocó "salir" dos veces), no hace nada.
+    """
+    if sesiones_cerradas.esta_cerrada(id_sesion):
+        return
+    sesiones_cerradas.agregar(id_sesion, usuario_id, vencia_en)
+    transaccion.confirmar()

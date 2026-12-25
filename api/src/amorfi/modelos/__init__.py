@@ -4,6 +4,7 @@ Cada modelo hereda de `Base` (ver extensiones.py). Cuando se agrega o cambia
 un modelo, se genera una migración con "flask db migrate".
 """
 
+from amorfi.modelos.sesion_cerrada import SesionCerrada
 from amorfi.modelos.usuario import Rol, Usuario
 
-__all__ = ["Rol", "Usuario"]
+__all__ = ["Rol", "SesionCerrada", "Usuario"]

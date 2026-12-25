@@ -4,6 +4,7 @@ import os
 
 from flask import Flask
 
+from amorfi.autenticacion import configurar_autenticacion
 from amorfi.comandos import registrar_comandos
 from amorfi.configuracion import obtener_configuracion
 from amorfi.errores import registrar_manejadores_de_errores
@@ -36,6 +37,7 @@ def crear_app(entorno: str | None = None) -> Flask:
 
     # Todos los errores salen en JSON, con el mismo formato.
     registrar_manejadores_de_errores(app)
+    configurar_autenticacion(app)
 
     # Comandos de la terminal (ej.: flask crear-administrador).
     registrar_comandos(app)
