@@ -11,15 +11,25 @@ from amorfi.modelos import MedioDePago
 MULTIPLO_MITI_MITI = 500
 
 
-class DescuentoInvalido(Exception):
+class ErrorDeVenta(Exception):
+    """Base de los errores al armar una venta. "codigo" es el que recibe el front."""
+
+    codigo = "venta_invalida"
+
+
+class DescuentoInvalido(ErrorDeVenta):
     """El descuento es negativo o mayor que el subtotal."""
+
+    codigo = "descuento_invalido"
 
     def __init__(self) -> None:
         super().__init__("El descuento no puede ser negativo ni mayor que el subtotal.")
 
 
-class PagoInvalido(Exception):
+class PagoInvalido(ErrorDeVenta):
     """Los montos pagados son negativos o no suman el total."""
+
+    codigo = "pago_invalido"
 
     def __init__(self, total: int) -> None:
         super().__init__(f"Lo pagado en efectivo y por transferencia tiene que sumar ${total}.")
