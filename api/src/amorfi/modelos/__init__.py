@@ -4,8 +4,20 @@ Cada modelo hereda de `Base` (ver extensiones.py). Cuando se agrega o cambia
 un modelo, se genera una migración con "flask db migrate".
 """
 
+from amorfi.modelos.medio_de_pago import MedioDePago
 from amorfi.modelos.producto import Categoria, Producto
 from amorfi.modelos.sesion_cerrada import SesionCerrada
 from amorfi.modelos.usuario import Rol, Usuario
+from amorfi.modelos.venta import ItemDeVenta, TipoDeItem, Venta
 
-__all__ = ["Categoria", "Producto", "Rol", "SesionCerrada", "Usuario"]
+__all__ = [
+    "Categoria",
+    "ItemDeVenta",
+    "MedioDePago",
+    "Producto",
+    "Rol",
+    "SesionCerrada",
+    "TipoDeItem",
+    "Usuario",
+    "Venta",
+]

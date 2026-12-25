@@ -11,6 +11,12 @@ def buscar_por_id(id_producto: int) -> Producto | None:
     return db.session.get(Producto, id_producto)
 
 
+def buscar_varios_por_id(ids: set[int]) -> dict[int, Producto]:
+    """Los productos con esos ids, en una sola consulta: {id: producto}."""
+    consulta = select(Producto).where(Producto.id.in_(ids))
+    return {producto.id: producto for producto in db.session.scalars(consulta)}
+
+
 def buscar_por_nombre(categoria: Categoria, nombre: str) -> Producto | None:
     """El producto con ese nombre en esa categoría, sin distinguir mayúsculas."""
     consulta = select(Producto).where(

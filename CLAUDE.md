@@ -75,7 +75,8 @@ rutas → servicios → repositorios → modelos
 ## Reglas del negocio
 
 - Pizzas: precio en efectivo o por transferencia, según la carta.
-- Miti miti: (mitad de una + mitad de otra) redondeado hacia arriba a múltiplo de $500. No entra en promos.
+- Miti miti: solo pizzas, cualquier par. (mitad de una + mitad de otra) redondeado hacia arriba
+  a múltiplo de $500. No entra en promos.
 - Empanadas: comunes $2200, especiales $2500 (Carne braseada, Cheeseburger, Bondiola). Precios editables.
   Docena $25000: solo 12 comunes y en efectivo.
 - Promos 1 a 8 de la carta: se detectan solas y se aplica la combinación más barata.
@@ -83,7 +84,14 @@ rutas → servicios → repositorios → modelos
 - Postres: $6000 efectivo / $6500 transferencia. El resto, mismo precio en los dos medios.
 - Fatay (de carne): $3500, mismo precio en los dos medios.
 - Categoría "otro" para productos fijos fuera de la carta (bebidas, etc.).
-- Producto libre con precio manual (adicionales, viandas, etc.).
+- Producto libre con precio manual (adicionales, viandas, baño, etc.). Lo carga cualquier empleado;
+  no va al catálogo, no entra en promos ni descuenta stock.
+- Cada venta se cobra con los precios de efectivo o de transferencia (lo elige el empleado).
+  El pago puede dividirse entre efectivo y transferencia: las dos partes suman el total.
+- Descuento manual en pesos (cualquier empleado), nunca mayor que el subtotal.
+- Venta: cliente y nota opcionales. Cada ítem guarda su nombre y el precio cobrado
+  (si después cambia un precio, las ventas hechas no cambian).
+- Las ventas no se borran: se anulan (cualquier empleado), y queda quién y cuándo.
 - Stock como movimientos (producción suma, venta resta); nunca se edita un número a mano.
 - Los productos no se borran: se desactivan (para no romper el historial).
 
@@ -95,4 +103,4 @@ Front: 8 Base y login · 9 Catálogo · 10 Ventas · 11 Stock y producción · 1
 
 13 Publicar
 
-**Estado:** Etapas 1 (Base), 2 (Usuarios y login) y 3 (Catálogo) terminadas. Sigue la etapa 4 (Ventas).
+**Estado:** Etapas 1 a 4 terminadas (Base, Usuarios y login, Catálogo, Ventas). Sigue la etapa 5 (Promos).

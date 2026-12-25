@@ -1,0 +1,92 @@
+"""Rutas de las ventas: registrarlas, consultarlas y anularlas (los dos roles)."""
+
+from flask import Blueprint, Response, jsonify
+from flask_jwt_extended import get_current_user
+
+from amorfi.autenticacion import requiere_rol
+from amorfi.errores import respuesta_de_error
+from amorfi.esquemas.ventas import (
+    DatosDeVentaNueva,
+    ItemDeProductoNuevo,
+    ItemMitiMitiNuevo,
+    ItemNuevo,
+    VentaDetalle,
+)
+from amorfi.modelos import Rol, Usuario, Venta
+from amorfi.rutas.validacion import validar_json
+from amorfi.servicios import ventas as servicio_ventas
+from amorfi.servicios.precios import ErrorDeVenta
+
+ventas = Blueprint("ventas", __name__)
+
+LOS_DOS_ROLES = (Rol.ADMINISTRADOR, Rol.EMPLEADO)
+
+
+def detalle(venta: Venta) -> dict[str, object]:
+    """Los datos de una venta, con sus ítems, listos para JSON."""
+    return VentaDetalle.model_validate(venta).model_dump(mode="json")
+
+
+def venta_no_encontrada() -> tuple[Response, int]:
+    return respuesta_de_error("venta_no_encontrada", "No existe esa venta.", 404)
+
+
+def a_item_pedido(item: ItemNuevo) -> servicio_ventas.ItemPedido:
+    """Pasa un ítem del esquema (lo que llegó por HTTP) al formato del servicio."""
+    if isinstance(item, ItemDeProductoNuevo):
+        return servicio_ventas.ItemDeProducto(item.producto_id, item.cantidad)
+    if isinstance(item, ItemMitiMitiNuevo):
+        return servicio_ventas.ItemMitiMiti(
+            item.producto_id, item.segundo_producto_id, item.cantidad
+        )
+    return servicio_ventas.ItemLibre(item.nombre, item.precio, item.cantidad)
+
+
+@ventas.post("/ventas")
+@requiere_rol(*LOS_DOS_ROLES)
+def registrar_venta() -> tuple[Response, int]:
+    """Registra una venta. Responde 201 con la venta, o 400 con el motivo del rechazo."""
+    datos = validar_json(DatosDeVentaNueva)
+    usuario: Usuario = get_current_user()
+
+    datos_de_venta = servicio_ventas.DatosDeVenta(
+        medio_de_precios=datos.medio_de_precios,
+        items=[a_item_pedido(item) for item in datos.items],
+        pagado_efectivo=datos.pagado_efectivo,
+        pagado_transferencia=datos.pagado_transferencia,
+        descuento=datos.descuento,
+        cliente=datos.cliente,
+        nota=datos.nota,
+    )
+    try:
+        venta = servicio_ventas.registrar_venta(datos_de_venta, usuario.id)
+    except ErrorDeVenta as error:
+        # Cada error trae su código (ej.: "pago_invalido") y un mensaje claro.
+        return respuesta_de_error(error.codigo, str(error), 400)
+
+    return jsonify(detalle(venta)), 201
+
+
+@ventas.get("/ventas/<int:id_venta>")
+@requiere_rol(*LOS_DOS_ROLES)
+def consultar_venta(id_venta: int) -> Response | tuple[Response, int]:
+    """Una venta con sus ítems."""
+    try:
+        venta = servicio_ventas.consultar_venta(id_venta)
+    except servicio_ventas.VentaNoEncontrada:
+        return venta_no_encontrada()
+    return jsonify(detalle(venta))
+
+
+@ventas.post("/ventas/<int:id_venta>/anular")
+@requiere_rol(*LOS_DOS_ROLES)
+def anular_venta(id_venta: int) -> Response | tuple[Response, int]:
+    """Anula una venta. Queda registrado quién y cuándo; no se borra nada."""
+    usuario: Usuario = get_current_user()
+    try:
+        venta = servicio_ventas.anular_venta(id_venta, usuario.id)
+    except servicio_ventas.VentaNoEncontrada:
+        return venta_no_encontrada()
+    except servicio_ventas.VentaYaAnulada as error:
+        return respuesta_de_error("venta_ya_anulada", str(error), 409)
+    return jsonify(detalle(venta))

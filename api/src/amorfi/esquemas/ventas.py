@@ -1,0 +1,100 @@
+"""La forma de los datos de las ventas: lo que entra y lo que sale."""
+
+from datetime import datetime
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from amorfi.esquemas.comun import (
+    Cantidad,
+    Identificador,
+    Monto,
+    Precio,
+    TextoSinEspaciosEnLosBordes,
+)
+from amorfi.modelos import MedioDePago, TipoDeItem
+
+# --- Lo que entra ---
+
+
+class ItemDeProductoNuevo(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    tipo: Literal["producto"]
+    producto_id: Identificador
+    cantidad: Cantidad = 1
+
+
+class ItemMitiMitiNuevo(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    tipo: Literal["miti_miti"]
+    producto_id: Identificador
+    segundo_producto_id: Identificador
+    cantidad: Cantidad = 1
+
+
+class ItemLibreNuevo(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    tipo: Literal["libre"]
+    nombre: TextoSinEspaciosEnLosBordes = Field(min_length=1, max_length=100)
+    precio: Precio
+    cantidad: Cantidad = 1
+
+
+# El campo "tipo" dice cuál de los tres es: Pydantic valida cada ítem con su esquema.
+type ItemNuevo = Annotated[
+    ItemDeProductoNuevo | ItemMitiMitiNuevo | ItemLibreNuevo, Field(discriminator="tipo")
+]
+
+
+class DatosDeVentaNueva(BaseModel):
+    """Lo que manda el front para registrar una venta."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    medio_de_precios: MedioDePago
+    items: list[ItemNuevo] = Field(min_length=1, max_length=100)
+    pagado_efectivo: Monto
+    pagado_transferencia: Monto
+    descuento: Monto = 0
+    cliente: TextoSinEspaciosEnLosBordes | None = Field(default=None, max_length=100)
+    nota: TextoSinEspaciosEnLosBordes | None = Field(default=None, max_length=300)
+
+
+# --- Lo que sale ---
+
+
+class ItemDetalle(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    tipo: TipoDeItem
+    producto_id: int | None
+    segundo_producto_id: int | None
+    nombre: str
+    cantidad: int
+    precio_unitario: int
+    subtotal: int
+
+
+class VentaDetalle(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    creada_en: datetime
+    usuario_id: int
+    medio_de_precios: MedioDePago
+    subtotal: int
+    descuento_promos: int
+    descuento: int
+    total: int
+    pagado_efectivo: int
+    pagado_transferencia: int
+    cliente: str | None
+    nota: str | None
+    anulada: bool
+    anulada_en: datetime | None
+    anulada_por_id: int | None
+    items: list[ItemDetalle]
