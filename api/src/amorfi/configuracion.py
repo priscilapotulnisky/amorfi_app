@@ -7,6 +7,7 @@ Si falta una clave, la app no arranca (mejor no arrancar que arrancar insegura).
 import os
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import timedelta
 
 # Una clave secreta de menos de 32 caracteres se puede adivinar por fuerza bruta.
 LARGO_MINIMO_CLAVE = 32
@@ -32,6 +33,38 @@ class Configuracion:
     SECRET_KEY: str
     SQLALCHEMY_DATABASE_URI: str
     TESTING: bool = False
+
+    # --- Sesiones con JWT (flask-jwt-extended). Iguales en todos los entornos. ---
+    # Los tokens se firman con SECRET_KEY.
+
+    # Los tokens viajan en cookies, no en el JavaScript de la página.
+    JWT_TOKEN_LOCATION: str = "cookies"  # noqa: S105 (no es una clave: dice dónde viajan)
+    # El token de acceso dura poco: si alguien lo robara, le serviría 15 minutos.
+    JWT_ACCESS_TOKEN_EXPIRES: timedelta = timedelta(minutes=15)
+    # El de renovación marca cuánto dura la sesión: un turno. Se cuenta desde el login.
+    JWT_REFRESH_TOKEN_EXPIRES: timedelta = timedelta(hours=12)
+    # Secure: las cookies solo viajan por HTTPS (los navegadores aceptan localhost).
+    JWT_COOKIE_SECURE: bool = True
+    # Strict: el navegador no las manda en pedidos que vienen de otros sitios.
+    # Ojo al publicar: el front y la API tienen que estar en el mismo sitio
+    # (por ejemplo, amorfi.com.ar y api.amorfi.com.ar).
+    JWT_COOKIE_SAMESITE: str = "Strict"
+    # Protección CSRF: los pedidos que cambian algo tienen que traer además un código
+    # en una cabecera, que solo puede leer nuestra propia página.
+    JWT_COOKIE_CSRF_PROTECT: bool = True
+    # La cookie de acceso solo se manda a la API, y la de renovación solo a las rutas
+    # de la sesión (renovar y cerrar): cuantos menos pedidos la lleven, mejor.
+    JWT_ACCESS_COOKIE_PATH: str = "/api/"
+    JWT_REFRESH_COOKIE_PATH: str = "/api/sesion"
+    # Las cookies duran lo mismo que su token (si no, se borrarían al cerrar el navegador).
+    JWT_SESSION_COOKIE: bool = False
+
+    # --- Límite de intentos (Flask-Limiter) ---
+    # Dónde se cuentan los intentos. "memory://" sirve mientras la API corra en un solo
+    # proceso; al publicar con varios, habrá que pasar a una base compartida (Redis).
+    RATELIMIT_STORAGE_URI: str = "memory://"
+    # Agrega a la respuesta cuántos intentos quedan y cuánto esperar (Retry-After).
+    RATELIMIT_HEADERS_ENABLED: bool = True
 
 
 def leer_variable_obligatoria(nombre: str) -> str:

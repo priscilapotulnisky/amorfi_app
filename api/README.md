@@ -57,7 +57,19 @@ uv run flask --app "amorfi:crear_app()" db upgrade
 
 Deja las tablas de la base al día. Más comandos en [migraciones/README](migraciones/README).
 
-### 5. Levantar la API
+### 5. Crear el primer administrador
+
+No hay registro abierto: el primer usuario se crea desde la terminal. Los demás los crea
+un administrador desde la app.
+
+```bash
+uv run flask --app "amorfi:crear_app()" crear-administrador
+```
+
+Pide el nombre de usuario, el nombre y la contraseña (dos veces, sin mostrarla en
+pantalla). La contraseña tiene que tener al menos 12 caracteres.
+
+### 6. Levantar la API
 
 ```bash
 uv run flask --app "amorfi:crear_app()" run --debug
@@ -83,7 +95,9 @@ api/
 ├── src/amorfi/
 │   ├── __init__.py        → crear_app(): arma la aplicación
 │   ├── configuracion.py   → configuración por entorno (desarrollo, pruebas, producción)
-│   ├── extensiones.py     → base de datos y migraciones
+│   ├── autenticacion.py   → sesiones con JWT y permisos por rol (@requiere_rol)
+│   ├── comandos.py        → comandos de la terminal (crear-administrador)
+│   ├── extensiones.py     → base de datos, migraciones, JWT y límite de intentos
 │   ├── errores.py         → todos los errores salen en JSON con el mismo formato
 │   ├── seguridad.py       → cabeceras de seguridad y límite de tamaño de los pedidos
 │   ├── rutas/             → reciben el pedido HTTP y devuelven JSON

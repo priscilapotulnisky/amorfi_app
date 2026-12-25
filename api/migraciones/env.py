@@ -11,6 +11,10 @@ from logging.config import fileConfig
 from alembic import context
 from flask import current_app
 
+# Importar los modelos los registra en db.metadata: así "flask db migrate" ve todas las
+# tablas y puede compararlas con la base. Sin esta línea creería que no hay ninguna.
+import amorfi.modelos  # noqa: F401
+
 # El objeto de configuración de Alembic (da acceso a los valores de alembic.ini).
 config = context.config
 
