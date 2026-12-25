@@ -5,15 +5,16 @@ flask-jwt-extended llama a estas funciones solo, en cada ruta protegida.
 """
 
 from collections.abc import Callable
-from typing import Any, cast
+from functools import wraps
+from typing import Any, Protocol, cast
 
-from flask import Flask, Response
-from flask_jwt_extended import jwt_required
+from flask import Flask, Response, abort
+from flask_jwt_extended import get_current_user, jwt_required
 from flask_jwt_extended.exceptions import CSRFError
 
 from amorfi.errores import ERRORES_HTTP, respuesta_de_error
 from amorfi.extensiones import jwt
-from amorfi.modelos import Usuario
+from amorfi.modelos import Rol, Usuario
 from amorfi.servicios import sesion as servicio_sesion
 
 # El contenido de un token ya leído (identidad, vencimiento, id de sesión...).
@@ -52,6 +53,43 @@ def requiere_renovacion[**Parametros, Resultado](
 ) -> Callable[Parametros, Resultado]:
     """La ruta exige el token de renovación (solo para renovar y cerrar la sesión)."""
     return cast(Callable[Parametros, Resultado], jwt_required(refresh=True)(ruta))
+
+
+class Decorador(Protocol):
+    """Algo que recibe una ruta y devuelve otra con los mismos parámetros y resultado."""
+
+    def __call__[**Parametros, Resultado](
+        self, ruta: Callable[Parametros, Resultado], /
+    ) -> Callable[Parametros, Resultado]: ...
+
+
+def requiere_rol(*roles: Rol) -> Decorador:
+    """La ruta exige sesión y, además, uno de los roles indicados. Si no, responde 403.
+
+    El rol se lee del usuario en la base (ya cargado en cada pedido), no del token:
+    si un administrador le cambia el rol a alguien, vale en ese mismo momento.
+
+    Uso:
+        @requiere_rol(Rol.ADMINISTRADOR)
+        @requiere_rol(Rol.ADMINISTRADOR, Rol.EMPLEADO)
+    """
+    if not roles:
+        raise ValueError("requiere_rol necesita al menos un rol.")
+
+    def decorador[**Parametros, Resultado](
+        ruta: Callable[Parametros, Resultado],
+    ) -> Callable[Parametros, Resultado]:
+        @wraps(ruta)
+        def ruta_con_permiso(*args: Parametros.args, **kwargs: Parametros.kwargs) -> Resultado:
+            usuario: Usuario = get_current_user()
+            if usuario.rol not in roles:
+                abort(403)
+            return ruta(*args, **kwargs)
+
+        # Primero se exige la sesión (y el CSRF); después, el rol.
+        return requiere_sesion(ruta_con_permiso)
+
+    return decorador
 
 
 # --- Respuestas de error: con nuestro formato y en español ---
