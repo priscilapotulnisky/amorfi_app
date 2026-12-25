@@ -6,6 +6,8 @@ from amorfi.modelos import Rol
 from amorfi.repositorios import transaccion, usuarios
 from amorfi.servicios.contrasenas import verificar_contrasena
 from amorfi.servicios.usuarios import (
+    LARGO_MINIMO_CONTRASENA,
+    ContrasenaMuyCorta,
     NombreDeUsuarioEnUso,
     crear_usuario,
     normalizar_nombre_usuario,
@@ -50,6 +52,19 @@ def test_no_se_puede_repetir_un_nombre_usuario_aunque_cambien_mayusculas() -> No
 
     with pytest.raises(NombreDeUsuarioEnUso):
         crear_usuario("ANA", "Otra Ana", CONTRASENA, Rol.EMPLEADO)
+
+
+def test_rechaza_una_contrasena_mas_corta_que_el_minimo() -> None:
+    with pytest.raises(ContrasenaMuyCorta):
+        crear_usuario("ana", "Ana", "x" * (LARGO_MINIMO_CONTRASENA - 1), Rol.EMPLEADO)
+
+    assert usuarios.buscar_por_nombre_usuario("ana") is None
+
+
+def test_acepta_una_contrasena_del_largo_minimo() -> None:
+    usuario = crear_usuario("ana", "Ana", "x" * LARGO_MINIMO_CONTRASENA, Rol.EMPLEADO)
+
+    assert usuario.id is not None
 
 
 def test_dos_creaciones_a_la_vez_dan_el_mismo_error(monkeypatch: pytest.MonkeyPatch) -> None:

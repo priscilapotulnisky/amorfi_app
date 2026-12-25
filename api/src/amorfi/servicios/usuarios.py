@@ -6,6 +6,18 @@ from amorfi.modelos import Rol, Usuario
 from amorfi.repositorios import transaccion, usuarios
 from amorfi.servicios.contrasenas import hashear_contrasena
 
+# Con 12 caracteres ya cuesta mucho adivinarla; una frase como "pizza de muzza 2026" cumple.
+LARGO_MINIMO_CONTRASENA = 12
+
+
+class ContrasenaMuyCorta(Exception):
+    """La contraseña no llega al largo mínimo."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            f"La contraseña tiene que tener al menos {LARGO_MINIMO_CONTRASENA} caracteres."
+        )
+
 
 class NombreDeUsuarioEnUso(Exception):
     """Ya hay un usuario con ese nombre de usuario."""
@@ -24,8 +36,12 @@ def crear_usuario(nombre_usuario: str, nombre: str, contrasena: str, rol: Rol) -
     """Crea un usuario nuevo y lo guarda.
 
     La contraseña llega en texto plano y se guarda solo su hash.
-    Lanza NombreDeUsuarioEnUso si el nombre de usuario ya existe.
+    Lanza ContrasenaMuyCorta si no llega al largo mínimo y
+    NombreDeUsuarioEnUso si el nombre de usuario ya existe.
     """
+    if len(contrasena) < LARGO_MINIMO_CONTRASENA:
+        raise ContrasenaMuyCorta()
+
     nombre_usuario = normalizar_nombre_usuario(nombre_usuario)
 
     # Revisar antes da un error claro en el caso normal...
