@@ -1,4 +1,4 @@
-"""Casos de uso de los usuarios: crearlos (y más adelante listarlos, desactivarlos...)."""
+"""Casos de uso de los usuarios: crearlos y listarlos (y más adelante modificarlos)."""
 
 from sqlalchemy.exc import IntegrityError
 
@@ -77,3 +77,8 @@ def crear_usuario(nombre_usuario: str, nombre: str, contrasena: str, rol: Rol) -
 
     transaccion.confirmar()
     return usuario
+
+
+def listar_usuarios() -> list[Usuario]:
+    """Todos los usuarios, activos e inactivos, ordenados por nombre."""
+    return usuarios.listar()

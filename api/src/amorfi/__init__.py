@@ -11,6 +11,7 @@ from amorfi.errores import registrar_manejadores_de_errores
 from amorfi.extensiones import iniciar_extensiones
 from amorfi.rutas.salud import salud
 from amorfi.rutas.sesion import sesion
+from amorfi.rutas.usuarios import usuarios
 from amorfi.seguridad import aplicar_seguridad
 
 
@@ -45,5 +46,6 @@ def crear_app(entorno: str | None = None) -> Flask:
     # Todas las rutas de la API cuelgan de /api (ej.: /api/salud).
     app.register_blueprint(salud, url_prefix="/api")
     app.register_blueprint(sesion, url_prefix="/api")
+    app.register_blueprint(usuarios, url_prefix="/api")
 
     return app
