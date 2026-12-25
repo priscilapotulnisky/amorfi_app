@@ -81,6 +81,8 @@ rutas → servicios → repositorios → modelos
 - Promos 1 a 8 de la carta: se detectan solas y se aplica la combinación más barata.
   Las promos 7 y 8 llevan solo empanadas comunes.
 - Postres: $6000 efectivo / $6500 transferencia. El resto, mismo precio en los dos medios.
+- Fatay (de carne): $3500, mismo precio en los dos medios.
+- Categoría "otro" para productos fijos fuera de la carta (bebidas, etc.).
 - Producto libre con precio manual (adicionales, viandas, etc.).
 - Stock como movimientos (producción suma, venta resta); nunca se edita un número a mano.
 - Los productos no se borran: se desactivan (para no romper el historial).
