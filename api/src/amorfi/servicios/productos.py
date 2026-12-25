@@ -1,4 +1,4 @@
-"""Casos de uso del catálogo: crear productos y cargar la carta."""
+"""Casos de uso del catálogo: listar y crear productos, y cargar la carta."""
 
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -33,6 +33,11 @@ class DatosDeProducto:
     precio_efectivo: int
     precio_transferencia: int
     descripcion: str | None = None
+
+
+def listar_productos(solo_activos: bool) -> list[Producto]:
+    """Los productos ordenados por categoría y nombre: todos, o solo los activos."""
+    return productos.listar(solo_activos)
 
 
 def crear_producto(datos: DatosDeProducto) -> Producto:

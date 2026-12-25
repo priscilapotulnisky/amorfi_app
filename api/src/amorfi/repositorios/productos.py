@@ -19,9 +19,11 @@ def buscar_por_nombre(categoria: Categoria, nombre: str) -> Producto | None:
     return db.session.scalars(consulta).one_or_none()
 
 
-def listar() -> list[Producto]:
-    """Todos los productos (activos e inactivos), ordenados por categoría y nombre."""
+def listar(solo_activos: bool = False) -> list[Producto]:
+    """Los productos ordenados por categoría y nombre: todos, o solo los activos."""
     consulta = select(Producto).order_by(Producto.categoria, Producto.nombre)
+    if solo_activos:
+        consulta = consulta.where(Producto.activo)
     return list(db.session.scalars(consulta))
 
 

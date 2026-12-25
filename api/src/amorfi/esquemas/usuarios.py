@@ -1,16 +1,12 @@
 """La forma de los datos de la administración de usuarios: lo que entra y lo que sale."""
 
 from datetime import datetime
-from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from amorfi.esquemas.comun import TextoSinEspaciosEnLosBordes
 from amorfi.modelos import Rol
 from amorfi.servicios.usuarios import LARGO_MAXIMO_CONTRASENA, LARGO_MINIMO_CONTRASENA
-
-# Texto al que se le sacan los espacios de los bordes antes de validarlo.
-# A la contraseña NO: los espacios son parte de ella.
-type TextoSinEspaciosEnLosBordes = Annotated[str, StringConstraints(strip_whitespace=True)]
 
 
 class DatosDeUsuarioNuevo(BaseModel):
