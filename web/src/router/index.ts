@@ -40,6 +40,11 @@ export function crearRouter(historial: RouterHistory = createWebHistory(import.m
             component: () => import('@/vistas/VistaStock.vue'),
           },
           {
+            path: 'caja',
+            name: 'caja',
+            component: () => import('@/vistas/VistaCaja.vue'),
+          },
+          {
             path: 'carta',
             name: 'carta',
             component: () => import('@/vistas/VistaCarta.vue'),
