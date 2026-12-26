@@ -7,7 +7,7 @@
 import { onBeforeUnmount, ref, watch } from 'vue'
 
 import BaseAviso from '@/componentes/BaseAviso.vue'
-import { precioSegunMedio, usePedido } from '@/almacenes/pedido'
+import { nombreDeLinea, precioSegunMedio, usePedido, type LineaDelPedido } from '@/almacenes/pedido'
 import { ErrorDeApi } from '@/servicios/api'
 import type { MedioDePago } from '@/servicios/caja'
 import { cotizarVenta, type Cotizacion } from '@/servicios/ventas'
@@ -32,9 +32,24 @@ const MEDIOS: { medio: MedioDePago; texto: string }[] = [
  * Cuántas unidades no están en stock y hay que armar en el momento (0 si alcanza o si
  * el producto no lleva stock). Al vender, la API las anota sola como producción.
  */
-function seArman(productoId: number, cantidad: number): number {
-  const enStock = props.stock.get(productoId)
-  return enStock === undefined ? 0 : Math.max(cantidad - Math.max(enStock, 0), 0)
+function seArman(linea: LineaDelPedido): number {
+  if (linea.tipo !== 'producto') return 0
+  const enStock = props.stock.get(linea.producto.id)
+  return enStock === undefined ? 0 : Math.max(linea.cantidad - Math.max(enStock, 0), 0)
+}
+
+/**
+ * El importe de una línea. Con el total ya calculado, el de la API (los ítems vienen en
+ * el mismo orden). Mientras se calcula: el de un producto o un ítem libre es precio por
+ * cantidad; el del miti miti tiene su regla de redondeo, así que se espera a la API.
+ */
+function importe(linea: LineaDelPedido, indice: number): string {
+  const calculado = !calculando.value && cotizacion.value?.items[indice]
+  if (calculado) return formatearPrecio(calculado.subtotal)
+  if (linea.tipo === 'producto')
+    return formatearPrecio(precioSegunMedio(linea.producto, pedido.medio) * linea.cantidad)
+  if (linea.tipo === 'libre') return formatearPrecio(linea.precio * linea.cantidad)
+  return '…'
 }
 
 let temporizador: ReturnType<typeof setTimeout> | undefined
@@ -105,14 +120,14 @@ onBeforeUnmount(() => clearTimeout(temporizador))
     <p v-if="pedido.vacio" class="pedido__vacio">Tocá un producto para sumarlo.</p>
 
     <ul v-else class="lineas">
-      <li v-for="linea in pedido.lineas" :key="linea.producto.id" class="linea">
-        <span class="linea__nombre">{{ linea.producto.nombre }}</span>
+      <li v-for="(linea, indice) in pedido.lineas" :key="linea.clave" class="linea">
+        <span class="linea__nombre">{{ nombreDeLinea(linea) }}</span>
         <div class="linea__cantidad">
           <button
             type="button"
             class="linea__boton"
-            :aria-label="`Restar ${linea.producto.nombre}`"
-            @click="pedido.restar(linea.producto.id)"
+            :aria-label="`Restar ${nombreDeLinea(linea)}`"
+            @click="pedido.restar(linea.clave)"
           >
             −
           </button>
@@ -120,18 +135,16 @@ onBeforeUnmount(() => clearTimeout(temporizador))
           <button
             type="button"
             class="linea__boton"
-            :aria-label="`Sumar ${linea.producto.nombre}`"
-            @click="pedido.sumar(linea.producto)"
+            :aria-label="`Sumar ${nombreDeLinea(linea)}`"
+            @click="pedido.sumarUno(linea.clave)"
           >
             +
           </button>
         </div>
-        <span class="linea__importe">
-          {{ formatearPrecio(precioSegunMedio(linea.producto, pedido.medio) * linea.cantidad) }}
-        </span>
-        <span v-if="seArman(linea.producto.id, linea.cantidad)" class="linea__aviso">
-          Sin stock: se {{ seArman(linea.producto.id, linea.cantidad) === 1 ? 'arma' : 'arman' }}
-          {{ seArman(linea.producto.id, linea.cantidad) }} en el momento
+        <span class="linea__importe">{{ importe(linea, indice) }}</span>
+        <span v-if="seArman(linea)" class="linea__aviso">
+          Sin stock: se {{ seArman(linea) === 1 ? 'arma' : 'arman' }} {{ seArman(linea) }} en el
+          momento
         </span>
       </li>
     </ul>

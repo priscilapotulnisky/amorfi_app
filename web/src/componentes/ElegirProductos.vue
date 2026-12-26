@@ -3,10 +3,14 @@
  * Los productos para sumar al pedido: un buscador y un botón por producto, por categoría.
  * Los que llevan stock muestran cuántos quedan (descontando lo que ya está en el pedido).
  * Si no queda, se puede vender igual (se arma en el momento): solo se avisa.
+ * Arriba, los botones para sumar un miti miti o un ítem libre.
  */
 import { computed, ref } from 'vue'
 
+import BaseBoton from '@/componentes/BaseBoton.vue'
 import BaseCampo from '@/componentes/BaseCampo.vue'
+import VentanaItemLibre from '@/componentes/VentanaItemLibre.vue'
+import VentanaMitiMiti from '@/componentes/VentanaMitiMiti.vue'
 import { precioSegunMedio, usePedido } from '@/almacenes/pedido'
 import type { Producto } from '@/servicios/catalogo'
 import { agruparProductos } from '@/utilidades/carta'
@@ -19,6 +23,10 @@ const props = defineProps<{
 
 const pedido = usePedido()
 const busqueda = ref('')
+// La ventana abierta (o null si no hay ninguna).
+const ventana = ref<'miti_miti' | 'libre' | null>(null)
+
+const pizzas = computed(() => props.productos.filter((p) => p.categoria === 'pizza'))
 
 const grupos = computed(() => agruparProductos(props.productos, busqueda.value))
 
@@ -31,6 +39,17 @@ function quedan(producto: Producto): number | null {
 
 <template>
   <div class="elegir">
+    <div class="elegir__especiales">
+      <BaseBoton
+        variante="secundario"
+        :deshabilitado="!pizzas.length"
+        @click="ventana = 'miti_miti'"
+      >
+        Miti miti
+      </BaseBoton>
+      <BaseBoton variante="secundario" @click="ventana = 'libre'">Ítem libre</BaseBoton>
+    </div>
+
     <BaseCampo v-model="busqueda" etiqueta="Buscar producto" tipo="search" />
 
     <p v-if="!grupos.length" class="elegir__vacio">
@@ -64,6 +83,9 @@ function quedan(producto: Producto): number | null {
         </button>
       </div>
     </section>
+
+    <VentanaMitiMiti v-if="ventana === 'miti_miti'" :pizzas="pizzas" @cerrar="ventana = null" />
+    <VentanaItemLibre v-if="ventana === 'libre'" @cerrar="ventana = null" />
   </div>
 </template>
 
@@ -72,6 +94,12 @@ function quedan(producto: Producto): number | null {
   display: flex;
   flex-direction: column;
   gap: var(--espacio-4);
+}
+
+.elegir__especiales {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-2);
 }
 
 .elegir__vacio {

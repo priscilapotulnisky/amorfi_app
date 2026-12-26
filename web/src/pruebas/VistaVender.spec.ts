@@ -317,6 +317,42 @@ describe('VistaVender: armar el pedido', () => {
     expect(vista.get('.totales__fila--total').text()).toContain('8.500')
   })
 
+  it('el miti miti y el ítem libre van en el pedido a la API', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const fetch = simularApi({
+      'GET /api/caja': respuesta(200, CAJA),
+      'POST /api/ventas/cotizar': () => respuesta(200, cotizacion(9000)),
+    })
+    const vista = await montar()
+
+    const boton = (texto: string) => vista.findAll('button').find((b) => b.text() === texto)!
+    await boton('Ítem libre').trigger('click')
+    const [nombre, precio] = vista.get('dialog').findAll('input')
+    await nombre!.setValue('Baño')
+    await precio!.setValue('500')
+    await vista.get('dialog form').trigger('submit')
+    expect(vista.find('dialog').exists()).toBe(false)
+
+    // Solo hay una pizza activa (Muzzarella): el miti miti necesita dos distintas, así
+    // que acá se prueba que la ventana se abre y ofrece las pizzas activas.
+    await boton('Miti miti').trigger('click')
+    expect(
+      vista
+        .get('dialog select')
+        .findAll('option:not([disabled])')
+        .map((o) => o.text()),
+    ).toEqual(['Muzzarella'])
+    await boton('Cancelar').trigger('click')
+
+    vi.advanceTimersByTime(300)
+    await flushPromises()
+
+    expect(llamadasA(fetch, 'POST /api/ventas/cotizar')[0].items).toEqual([
+      { tipo: 'libre', nombre: 'Baño', precio: 500, cantidad: 1 },
+    ])
+    expect(vista.text()).toContain('Baño')
+  })
+
   it('si la API no puede calcular el total, lo dice', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     simularApi({
