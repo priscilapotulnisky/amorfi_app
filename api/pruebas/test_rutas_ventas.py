@@ -8,6 +8,7 @@ from flask.testing import FlaskClient
 from werkzeug.test import TestResponse
 
 from amorfi.modelos import Categoria, Rol
+from amorfi.servicios.caja import abrir_caja
 from amorfi.servicios.productos import DatosDeProducto, crear_producto, modificar_producto
 from amorfi.servicios.usuarios import crear_usuario
 
@@ -16,7 +17,8 @@ from amorfi.servicios.usuarios import crear_usuario
 def ids(bd: None) -> dict[str, int]:
     """Usuarios y productos; devuelve los ids de los productos."""
     crear_usuario("admin", "Admin", CONTRASENA, Rol.ADMINISTRADOR)
-    crear_usuario("empleado", "Empleado", CONTRASENA, Rol.EMPLEADO)
+    empleado = crear_usuario("empleado", "Empleado", CONTRASENA, Rol.EMPLEADO)
+    abrir_caja(0, 0, empleado.id)
     muzza = crear_producto(DatosDeProducto("Muzzarella", Categoria.PIZZA, 8000, 8500))
     fugazzeta = crear_producto(DatosDeProducto("Fugazzeta", Categoria.PIZZA, 8500, 9000))
     vieja = crear_producto(DatosDeProducto("Vieja", Categoria.PIZZA, 1000, 1000))

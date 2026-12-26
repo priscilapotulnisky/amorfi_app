@@ -10,6 +10,7 @@ from werkzeug.test import TestResponse
 from amorfi.datos_iniciales import leer_carta, leer_promos
 from amorfi.modelos import Categoria, Rol
 from amorfi.repositorios import productos, promos
+from amorfi.servicios.caja import abrir_caja
 from amorfi.servicios.catalogo_de_promos import cargar_promos
 from amorfi.servicios.productos import cargar_carta
 from amorfi.servicios.usuarios import crear_usuario
@@ -21,7 +22,8 @@ def carta(bd: None) -> None:
     cargar_carta(leer_carta())
     cargar_promos(leer_promos())
     crear_usuario("admin", "Admin", CONTRASENA, Rol.ADMINISTRADOR)
-    crear_usuario("empleado", "Empleado", CONTRASENA, Rol.EMPLEADO)
+    empleado = crear_usuario("empleado", "Empleado", CONTRASENA, Rol.EMPLEADO)
+    abrir_caja(0, 0, empleado.id)
 
 
 @pytest.fixture

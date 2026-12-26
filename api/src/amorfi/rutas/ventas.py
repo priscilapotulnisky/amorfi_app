@@ -90,4 +90,6 @@ def anular_venta(id_venta: int) -> Response | tuple[Response, int]:
         return venta_no_encontrada()
     except servicio_ventas.VentaYaAnulada as error:
         return respuesta_de_error("venta_ya_anulada", str(error), 409)
+    except servicio_ventas.VentaDeCajaCerrada as error:
+        return respuesta_de_error("caja_cerrada", str(error), 409)
     return jsonify(detalle(venta))

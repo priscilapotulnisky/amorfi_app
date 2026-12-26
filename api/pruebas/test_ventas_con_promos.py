@@ -7,6 +7,7 @@ from flask.testing import FlaskClient
 from amorfi.datos_iniciales import leer_carta, leer_promos
 from amorfi.modelos import Categoria, MedioDePago, Rol, Venta
 from amorfi.repositorios import productos, promos, transaccion
+from amorfi.servicios.caja import abrir_caja
 from amorfi.servicios.catalogo_de_promos import cargar_promos
 from amorfi.servicios.precios import DescuentoInvalido
 from amorfi.servicios.productos import cargar_carta
@@ -34,6 +35,7 @@ def id_usuario(bd: None) -> int:
     cargar_produccion(
         [ItemDeProduccion(s.producto.id, 100) for s in consultar_stock()], id_empleado
     )
+    abrir_caja(0, 0, id_empleado)
     return id_empleado
 
 

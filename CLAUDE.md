@@ -58,8 +58,9 @@ rutas → servicios → repositorios → modelos
 
 ## Roles
 
-- **Administrador**: todo (precios, productos, usuarios, caja e historial).
-- **Empleado**: vender, cargar producción y ver stock.
+- **Administrador**: todo (precios, productos, usuarios y promos), además de lo del empleado.
+- **Empleado**: vender, cargar producción, ver stock, manejar la caja (abrir, gastos, cerrar)
+  y ver el historial. El resumen de unidades vendidas por producto es solo del administrador.
 - Los permisos se verifican en la API, en cada ruta (no solo en el front).
 
 ## Seguridad (no negociable)
@@ -99,6 +100,12 @@ rutas → servicios → repositorios → modelos
   pizzas, "otro" e ítems libres no. Sin stock suficiente no se puede vender.
   La producción la carga cualquier usuario.
 - Los productos no se borran: se desactivan (para no romper el historial).
+- Caja: se abre al empezar la jornada con el efectivo y el saldo de Mercado Pago iniciales.
+  Sin caja abierta no se vende; nunca hay dos abiertas. Durante el día se cargan gastos
+  (descripción, monto, efectivo o transferencia); se anulan como las ventas, no se borran.
+  Debería haber, en cada medio: inicial + ventas vigentes - gastos vigentes. Al cerrar se
+  guarda una foto de esos números. Abrir, cargar gastos y cerrar: cualquier usuario.
+  Las ventas y los gastos de una caja cerrada ya no se anulan.
 
 ## Etapas
 

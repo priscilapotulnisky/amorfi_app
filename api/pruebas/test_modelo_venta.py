@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 
 from amorfi.extensiones import db
 from amorfi.modelos import (
+    Caja,
     Categoria,
     ItemDeVenta,
     MedioDePago,
@@ -39,7 +40,10 @@ def ids() -> dict[str, int]:
     )
     db.session.add_all([usuario, muzza, fugazzeta])
     db.session.flush()
-    return {"usuario": usuario.id, "muzza": muzza.id, "fugazzeta": fugazzeta.id}
+    caja = Caja(abierta_por_id=usuario.id, efectivo_inicial=0, transferencia_inicial=0)
+    db.session.add(caja)
+    db.session.flush()
+    return {"usuario": usuario.id, "muzza": muzza.id, "fugazzeta": fugazzeta.id, "caja": caja.id}
 
 
 def guardar_venta(ids: dict[str, int], items: list[ItemDeVenta], **cambios: Any) -> Venta:
@@ -47,6 +51,7 @@ def guardar_venta(ids: dict[str, int], items: list[ItemDeVenta], **cambios: Any)
     subtotal = sum(item.subtotal for item in items)
     datos: dict[str, Any] = {
         "usuario_id": ids["usuario"],
+        "caja_id": ids["caja"],
         "medio_de_precios": MedioDePago.EFECTIVO,
         "subtotal": subtotal,
         "total": subtotal,

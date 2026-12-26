@@ -11,6 +11,7 @@ from flask.testing import FlaskClient
 from amorfi.extensiones import db
 from amorfi.modelos import Categoria, MedioDePago, MovimientoDeStock, Rol, TipoDeMovimiento, Venta
 from amorfi.repositorios import movimientos_de_stock
+from amorfi.servicios.caja import abrir_caja
 from amorfi.servicios.productos import DatosDeProducto, crear_producto
 from amorfi.servicios.stock import (
     ItemDeProduccion,
@@ -56,6 +57,7 @@ def ids(bd: None) -> dict[str, int]:
         ],
         empleado.id,
     )
+    abrir_caja(0, 0, empleado.id)
     return ids
 
 

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from amorfi.modelos import (
+    Caja,
     Categoria,
     ComponenteDePromo,
     ItemDeVenta,
@@ -14,7 +15,7 @@ from amorfi.modelos import (
     TipoDeItem,
     Venta,
 )
-from amorfi.repositorios import productos, promos, transaccion, ventas
+from amorfi.repositorios import cajas, productos, promos, transaccion, ventas
 from amorfi.servicios import stock
 from amorfi.servicios.precios import (
     ErrorDeVenta,
@@ -97,6 +98,13 @@ class ItemInvalido(ErrorDeVenta):
     codigo = "item_invalido"
 
 
+class SinCajaAbierta(ErrorDeVenta):
+    codigo = "no_hay_caja_abierta"
+
+    def __init__(self) -> None:
+        super().__init__("No hay ninguna caja abierta: hay que abrirla antes de vender.")
+
+
 class VentaNoEncontrada(Exception):
     def __init__(self) -> None:
         super().__init__("No existe esa venta.")
@@ -105,6 +113,11 @@ class VentaNoEncontrada(Exception):
 class VentaYaAnulada(Exception):
     def __init__(self) -> None:
         super().__init__("Esa venta ya estaba anulada.")
+
+
+class VentaDeCajaCerrada(Exception):
+    def __init__(self) -> None:
+        super().__init__("La caja de esa venta ya se cerró: no se puede anular.")
 
 
 # --- Registrar ---
@@ -240,14 +253,29 @@ def calcular_promos(
     return mejor_combinacion(pedido, promos_del_medio)
 
 
+def caja_para_vender() -> Caja:
+    """La caja abierta, bloqueada hasta guardar la venta (así no se cierra en el medio).
+
+    Lanza SinCajaAbierta si no hay ninguna.
+    """
+    caja = cajas.buscar_abierta(bloquear=True)
+    if caja is None:
+        raise SinCajaAbierta()
+    return caja
+
+
 def registrar_venta(datos: DatosDeVenta, usuario_id: int) -> Venta:
     """Arma la venta con los precios de este momento, la controla y la guarda.
 
     Lanza un ErrorDeVenta (con un mensaje claro) si algo no está bien: un producto que
     no existe o está desactivado, un miti miti que no es de pizzas, un descuento mayor
-    que el subtotal, pagos que no suman el total, falta de stock... En ese caso no se
-    guarda nada. Si todo está bien, descuenta el stock de lo vendido.
+    que el subtotal, pagos que no suman el total, falta de stock, no hay caja abierta...
+    En ese caso no se guarda nada. Si todo está bien, la venta queda en la caja abierta
+    y se descuenta el stock de lo vendido.
     """
+    # Primero, sin bloquear, para avisar enseguida si no hay caja.
+    if cajas.buscar_abierta() is None:
+        raise SinCajaAbierta()
     if not datos.items:
         raise VentaSinItems()
 
@@ -260,13 +288,16 @@ def registrar_venta(datos: DatosDeVenta, usuario_id: int) -> Venta:
     total = calcular_total(subtotal - resultado.descuento, datos.descuento)
     controlar_pagos(total, datos.pagado_efectivo, datos.pagado_transferencia)
 
-    # El stock se controla al final, justo antes de guardar: así el bloqueo de los
-    # productos dura lo menos posible.
+    # La caja y el stock se bloquean al final, justo antes de guardar: así los bloqueos
+    # duran lo menos posible. Siempre en el mismo orden: primero la caja, después los
+    # productos (para que dos operaciones no queden esperándose entre sí).
+    caja = caja_para_vender()
     unidades = stock.unidades_que_llevan_stock(items, disponibles)
     stock.reservar(unidades, disponibles)
 
     venta = Venta(
         usuario_id=usuario_id,
+        caja_id=caja.id,
         medio_de_precios=datos.medio_de_precios,
         subtotal=subtotal,
         descuento_promos=resultado.descuento,
@@ -300,11 +331,15 @@ def anular_venta(id_venta: int, usuario_id: int) -> Venta:
     """Marca la venta como anulada, con quién y cuándo, y devuelve su stock.
 
     No se borra nada. Una venta anulada no cuenta en la caja.
-    Lanza VentaYaAnulada si ya lo estaba.
+    Lanza VentaYaAnulada si ya lo estaba, y VentaDeCajaCerrada si su caja ya se cerró
+    (el cierre ya no cambia).
     """
     venta = consultar_venta(id_venta)
     if venta.anulada:
         raise VentaYaAnulada()
+    abierta = cajas.buscar_abierta(bloquear=True)
+    if abierta is None or abierta.id != venta.caja_id:
+        raise VentaDeCajaCerrada()
 
     venta.anulada_en = datetime.now(UTC)
     venta.anulada_por_id = usuario_id

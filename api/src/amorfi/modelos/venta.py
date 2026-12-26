@@ -63,6 +63,9 @@ class Venta(Base):
     # Quién la cargó.
     usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
 
+    # La caja (la jornada) en la que se hizo: sin caja abierta no se vende.
+    caja_id: Mapped[int] = mapped_column(ForeignKey("cajas.id"), index=True)
+
     # Con qué precios de la carta se cobró (efectivo o transferencia).
     medio_de_precios: Mapped[MedioDePago] = mapped_column(
         enum_como_texto(MedioDePago, "medio_de_pago")
