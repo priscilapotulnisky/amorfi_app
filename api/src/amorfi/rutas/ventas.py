@@ -1,4 +1,4 @@
-"""Rutas de las ventas: registrarlas, consultarlas y anularlas (los dos roles)."""
+"""Rutas de las ventas: cotizarlas, registrarlas, consultarlas y anularlas (los dos roles)."""
 
 from flask import Blueprint, Response, jsonify
 from flask_jwt_extended import get_current_user
@@ -7,10 +7,14 @@ from amorfi.autenticacion import requiere_rol
 from amorfi.errores import respuesta_de_error
 from amorfi.esquemas.historial import FiltrosDeVentasConsulta, pagina_json
 from amorfi.esquemas.ventas import (
+    CotizacionDetalle,
+    DatosDeCotizacion,
     DatosDeVentaNueva,
+    ItemCotizado,
     ItemDeProductoNuevo,
     ItemMitiMitiNuevo,
     ItemNuevo,
+    PromoAplicadaDetalle,
     VentaDetalle,
 )
 from amorfi.modelos import Rol, Usuario, Venta
@@ -42,6 +46,38 @@ def a_item_pedido(item: ItemNuevo) -> servicio_ventas.ItemPedido:
             item.producto_id, item.segundo_producto_id, item.cantidad
         )
     return servicio_ventas.ItemLibre(item.nombre, item.precio, item.cantidad)
+
+
+@ventas.post("/ventas/cotizar")
+@requiere_rol(*LOS_DOS_ROLES)
+def cotizar_venta() -> Response | tuple[Response, int]:
+    """Cuánto sale un pedido (con promos y descuento), sin guardar nada.
+
+    El front lo usa para mostrar el total antes de cobrar. Responde 200 con la
+    cotización, o 400 con el motivo (los mismos códigos que al registrar la venta).
+    """
+    datos = validar_json(DatosDeCotizacion)
+    try:
+        cotizacion = servicio_ventas.cotizar(
+            datos.medio_de_precios, [a_item_pedido(item) for item in datos.items], datos.descuento
+        )
+    except ErrorDeVenta as error:
+        return respuesta_de_error(error.codigo, str(error), 400, **error.extra())
+
+    return jsonify(
+        CotizacionDetalle(
+            medio_de_precios=datos.medio_de_precios,
+            subtotal=cotizacion.subtotal,
+            descuento_promos=cotizacion.promos.descuento,
+            descuento=cotizacion.descuento,
+            total=cotizacion.total,
+            items=[ItemCotizado.model_validate(item) for item in cotizacion.items],
+            promos_aplicadas=[
+                PromoAplicadaDetalle(promo_id=p.id, nombre=p.nombre, veces=p.veces, ahorro=p.ahorro)
+                for p in cotizacion.promos.aplicadas
+            ],
+        ).model_dump(mode="json")
+    )
 
 
 @ventas.post("/ventas")
