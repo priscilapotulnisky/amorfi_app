@@ -116,5 +116,6 @@ Front: 8 Base y login · 9 Catálogo · 10 Ventas · 11 Stock y producción · 1
 
 13 Publicar
 
-**Estado:** Etapas 1 a 9 terminadas: la API está completa y el front tiene la base, el login y la carta
-(con la edición de productos, precios y promos). Sigue la etapa 10 (Front: Ventas).
+**Estado:** Etapas 1 a 10 terminadas: la API está completa y el front tiene la base, el login, la carta
+(con la edición de productos, precios y promos) y la pantalla de vender (abrir caja, armar el pedido
+con stock, miti miti e ítems libres, total con promos y cobro). Sigue la etapa 11 (Front: Stock y producción).
