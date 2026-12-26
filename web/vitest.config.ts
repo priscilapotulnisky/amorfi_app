@@ -7,6 +7,10 @@ import viteConfig from './vite.config.ts'
 export default mergeConfig(
   viteConfig,
   defineConfig({
+    // Las pruebas usan su propia carpeta de caché. Si compartieran la de "npm run dev",
+    // cuando el servidor de desarrollo la rearma (al aparecer imports nuevos) las pruebas
+    // podrían leerla a medio armar y fallar con errores raros ("failed to find the runner").
+    cacheDir: 'node_modules/.vite-pruebas',
     test: {
       environment: 'jsdom',
       exclude: [...configDefaults.exclude, 'e2e/**'],
