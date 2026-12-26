@@ -44,3 +44,21 @@ describe('protección de las pantallas', () => {
     expect(fetch).toHaveBeenCalledOnce()
   })
 })
+
+describe('pantallas del administrador', () => {
+  it('el empleado que entra al resumen va al inicio', async () => {
+    simularFetch(respuesta(200, ANA))
+
+    await router.push('/resumen')
+
+    expect(router.currentRoute.value.name).toBe('inicio')
+  })
+
+  it('el administrador entra al resumen', async () => {
+    simularFetch(respuesta(200, { ...ANA, rol: 'administrador' }))
+
+    await router.push('/resumen')
+
+    expect(router.currentRoute.value.name).toBe('resumen')
+  })
+})

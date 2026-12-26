@@ -78,23 +78,39 @@ rutas → servicios → repositorios → modelos
 - Pizzas: precio en efectivo o por transferencia, según la carta.
 - Miti miti: solo pizzas, cualquier par. (mitad de una + mitad de otra) redondeado hacia arriba
   a múltiplo de $500. No entra en promos.
+- Cada pizza (y cada miti miti) se vende a la piedra o al molde: es obligatorio elegirlo y queda
+  guardado en la venta. Mismo precio de las dos formas; no cambia las promos. El resumen por
+  producto las separa.
 - Empanadas: comunes $2200, especiales $2500 (Carne braseada, Cheeseburger, Bondiola). Precios editables.
   Docena $25000: 12 comunes (gustos mezclados) y solo en efectivo; por transferencia se cobran sueltas.
 - Promos 1 a 8 de la carta: se detectan solas y se aplica la combinación más barata.
   Las promos 7 y 8 llevan empanadas comunes (cualquier combinación de gustos, nunca especiales).
   Las promos se guardan en la base: el administrador cambia sus precios o las desactiva.
   El descuento manual se aplica después de las promos.
+  En Vender también se eligen a mano: se elige la forma de cada pizza y los gustos de las
+  empanadas, se suma lo que llevan y la promo se detecta sola (como siempre, la más barata).
 - Postres: $6000 efectivo / $6500 transferencia. El resto, mismo precio en los dos medios.
 - Fatay (de carne): $3500, mismo precio en los dos medios.
 - Categoría "otro" para productos fijos fuera de la carta (bebidas, etc.).
 - Producto libre con precio manual (adicionales, viandas, baño, etc.). Lo carga cualquier empleado;
   no va al catálogo, no entra en promos ni descuenta stock.
-- Cada venta se cobra con los precios de efectivo o de transferencia (lo elige el empleado).
-  El pago puede dividirse entre efectivo y transferencia: las dos partes suman el total.
+- Cada venta se cobra con los precios de efectivo, de transferencia o de crédito (lo elige el
+  empleado). El pago puede dividirse entre efectivo y transferencia: las partes suman el total.
+- Crédito (tarjeta): precio de transferencia + 10%, redondeado al peso, para todo el pedido
+  (productos, miti miti, ítems libres y promos; la docena no). Se puede pagar una parte en efectivo
+  y/o transferencia y el resto con crédito, todo a precio de crédito; algo tiene que ir con crédito.
+  En la caja, lo cobrado con crédito suma a Mercado Pago.
 - Descuento manual en pesos (cualquier empleado), nunca mayor que el subtotal.
 - Venta: cliente y nota opcionales. Cada ítem guarda su nombre y el precio cobrado
   (si después cambia un precio, las ventas hechas no cambian).
 - Las ventas no se borran: se anulan (cualquier empleado), y queda quién y cuándo.
+  "Corregir" una venta = anularla y cargarla en Vender para cobrarla de nuevo con los cambios.
+- Pedidos por cobrar (ej.: por WhatsApp, sin saber cómo van a pagar): se guardan sin cobrar
+  y sin caja abierta, con cliente y nota opcionales. El stock se descuenta al guardarlos
+  (se reserva) y vuelve si se cancelan. Mientras están pendientes se editan (agregar o
+  sacar cosas). Los precios se calculan recién al cobrarlos: ahí se vuelven una venta de la
+  caja abierta, con el medio que elijan. No son de ninguna caja: al cerrarla se avisa si
+  quedan pendientes, pero se puede cerrar igual. Cualquier usuario los maneja.
 - Stock como movimientos (producción suma, venta resta, anulación devuelve); nunca se edita
   un número a mano. Solo llevan stock empanadas (comunes y especiales), fatay y postres:
   pizzas, "otro" e ítems libres no. Sin stock se puede vender igual (se arma en el momento):
@@ -102,7 +118,7 @@ rutas → servicios → repositorios → modelos
   La producción la carga cualquier usuario.
 - Los productos no se borran: se desactivan (para no romper el historial).
 - Caja: se abre al empezar la jornada con el efectivo y el saldo de Mercado Pago iniciales.
-  Sin caja abierta no se vende; nunca hay dos abiertas. Durante el día se cargan gastos
+  Sin caja abierta no se cobra (sí se guardan pedidos por cobrar); nunca hay dos abiertas. Durante el día se cargan gastos
   (descripción, monto, efectivo o transferencia); se anulan como las ventas, no se borran.
   Debería haber, en cada medio: inicial + ventas vigentes - gastos vigentes. Al cerrar se
   guarda una foto de esos números. Abrir, cargar gastos y cerrar: cualquier usuario.
@@ -116,7 +132,6 @@ Front: 8 Base y login · 9 Catálogo · 10 Ventas · 11 Stock y producción · 1
 
 13 Publicar
 
-**Estado:** Etapas 1 a 11 terminadas: la API está completa y el front tiene la base, el login, la carta
-(con la edición de productos, precios y promos), la pantalla de vender (abrir caja, armar el pedido
-con stock, miti miti e ítems libres, total con promos y cobro) y la de stock (ver y cargar producción).
-Sigue la etapa 12 (Front: Historial, caja y usuarios).
+**Estado:** Etapas 1 a 12 terminadas: la API y el front están completos (con las correcciones
+pedidas con el uso: vuelto, piedra o molde, crédito, pedidos por cobrar, corregir ventas y
+elegir promos). Sigue la etapa 13 (Publicar).

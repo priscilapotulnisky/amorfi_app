@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
 
-from amorfi.modelos import Categoria, TipoDeItem, Venta
+from amorfi.modelos import Categoria, FormaDePizza, TipoDeItem, Venta
 from amorfi.repositorios import cajas, productos, ventas
 from amorfi.repositorios.ventas import ItemsVendidos
 from amorfi.servicios.caja import ResumenDeCaja, resumir_varias
@@ -49,7 +49,8 @@ def limites(desde: date | None, hasta: date | None) -> tuple[datetime | None, da
 
 
 def listar_ventas(filtros: FiltrosDeVentas) -> Pagina[Venta]:
-    """Las ventas que cumplen los filtros, de la más nueva a la más vieja, de a páginas.
+    """Las ventas que cumplen los filtros, en orden de llegada (la más vieja primero), de a
+    páginas.
 
     Las fechas son días de Argentina: "hasta" incluye todo ese día.
     """
@@ -83,6 +84,7 @@ class LineaDeResumen:
     categoria: Categoria | None  # vacía en los ítems libres
     mitades: int  # en mitades, por el miti miti: 2 = una unidad
     importe: int  # a precio de lista: antes de promos y descuentos
+    forma: FormaDePizza | None = None  # piedra o molde, en las pizzas
 
     @property
     def unidades(self) -> float:
@@ -92,22 +94,24 @@ class LineaDeResumen:
 def sumar_por_producto(
     vendidos: Sequence[ItemsVendidos], nombres: dict[int, tuple[str, Categoria]]
 ) -> list[LineaDeResumen]:
-    """Junta los ítems vendidos en una línea por producto, de más a menos vendido.
+    """Junta los ítems vendidos en una línea por producto y forma, de más a menos vendido.
 
     Regla pura (sin base de datos). nombres: {id: (nombre actual, categoría)}.
-    El miti miti cuenta media pizza de cada gusto, y su importe se reparte por mitades.
-    Los ítems libres se juntan por nombre.
+    Las pizzas van separadas por forma (piedra o molde). El miti miti cuenta media pizza
+    de cada gusto, y su importe se reparte por mitades. Los ítems libres se juntan por nombre.
     """
-    mitades: dict[int | str, int] = {}
-    importes: dict[int | str, int] = {}
+    # La clave: (id del producto, forma), o el nombre en los ítems libres.
+    type Clave = tuple[int, FormaDePizza | None] | str
+    mitades: dict[Clave, int] = {}
+    importes: dict[Clave, int] = {}
 
-    def sumar(clave: int | str, cuantas_mitades: int, importe: int) -> None:
+    def sumar(clave: Clave, cuantas_mitades: int, importe: int) -> None:
         mitades[clave] = mitades.get(clave, 0) + cuantas_mitades
         importes[clave] = importes.get(clave, 0) + importe
 
     for fila in vendidos:
         if fila.tipo is TipoDeItem.PRODUCTO and fila.producto_id is not None:
-            sumar(fila.producto_id, 2 * fila.cantidad, fila.importe)
+            sumar((fila.producto_id, fila.forma), 2 * fila.cantidad, fila.importe)
         elif (
             fila.tipo is TipoDeItem.MITI_MITI
             and fila.producto_id is not None
@@ -115,19 +119,25 @@ def sumar_por_producto(
         ):
             mitad_del_importe = fila.importe // 2
             # Si el importe fuera impar, el peso que sobra va a la primera mitad.
-            sumar(fila.producto_id, fila.cantidad, fila.importe - mitad_del_importe)
-            sumar(fila.segundo_producto_id, fila.cantidad, mitad_del_importe)
+            sumar((fila.producto_id, fila.forma), fila.cantidad, fila.importe - mitad_del_importe)
+            sumar((fila.segundo_producto_id, fila.forma), fila.cantidad, mitad_del_importe)
         else:  # ítem libre
             sumar(fila.nombre, 2 * fila.cantidad, fila.importe)
 
     lineas = []
     for clave, cuantas in mitades.items():
-        if isinstance(clave, int):
-            nombre, categoria = nombres[clave]
-            lineas.append(LineaDeResumen(clave, nombre, categoria, cuantas, importes[clave]))
+        if isinstance(clave, tuple):
+            producto_id, forma = clave
+            nombre, categoria = nombres[producto_id]
+            lineas.append(
+                LineaDeResumen(producto_id, nombre, categoria, cuantas, importes[clave], forma)
+            )
         else:
             lineas.append(LineaDeResumen(None, clave, None, cuantas, importes[clave]))
-    return sorted(lineas, key=lambda linea: (-linea.mitades, linea.nombre.lower()))
+    # Con la misma cantidad, por nombre y después por forma (primero piedra).
+    return sorted(
+        lineas, key=lambda linea: (-linea.mitades, linea.nombre.lower(), linea.forma or "")
+    )
 
 
 def resumen_por_producto(desde: date | None, hasta: date | None) -> list[LineaDeResumen]:

@@ -36,7 +36,10 @@ def id_de(nombre: str, categoria: Categoria = Categoria.PIZZA) -> int:
 
 
 def producto(nombre: str, cantidad: int = 1, categoria: Categoria = Categoria.PIZZA) -> Any:
-    return {"tipo": "producto", "producto_id": id_de(nombre, categoria), "cantidad": cantidad}
+    item = {"tipo": "producto", "producto_id": id_de(nombre, categoria), "cantidad": cantidad}
+    if categoria is Categoria.PIZZA:
+        item["forma"] = "piedra"  # las pizzas dicen si son a la piedra o al molde
+    return item
 
 
 def cotizar(cliente: FlaskClient, items: list[Any], **cambios: Any) -> TestResponse:
@@ -80,12 +83,22 @@ def test_por_transferencia_usa_esos_precios_y_no_hay_docena(empleado: FlaskClien
     assert (transferencia["total"], transferencia["promos_aplicadas"]) == (12 * 2200, [])
 
 
+def test_con_credito_cotiza_con_el_recargo(empleado: FlaskClient) -> None:
+    datos = cotizar(
+        empleado, [producto("Muzzarella", 2), producto("Especial")], medio_de_precios="credito"
+    ).get_json()
+
+    # Promo 1 por transferencia ($23500) + 10%.
+    assert (datos["medio_de_precios"], datos["total"]) == ("credito", 25850)
+
+
 def test_miti_miti_e_item_libre(empleado: FlaskClient) -> None:
     items = [
         {
             "tipo": "miti_miti",
             "producto_id": id_de("Muzzarella"),
             "segundo_producto_id": id_de("Especial"),
+            "forma": "piedra",
         },
         {"tipo": "libre", "nombre": "Baño", "precio": 500},
     ]

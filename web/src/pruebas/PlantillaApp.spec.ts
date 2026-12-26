@@ -8,7 +8,7 @@ import { useSesion } from '@/almacenes/sesion'
 import App from '@/App.vue'
 import { opcionesPara } from '@/componentes/menu'
 
-import { ANA, llamada, respuesta, simularFetch } from './ayudantes'
+import { ANA, errorDeApi, llamada, respuesta, simularFetch } from './ayudantes'
 
 let pinia: Pinia
 let router: Router
@@ -39,7 +39,7 @@ describe('PlantillaApp', () => {
 
     expect(plantilla.get('.encabezado__nombre').text()).toBe('Ana')
     const textos = plantilla.findAll('.menu__opcion').map((opcion) => opcion.text())
-    expect(textos).toEqual(['Inicio', 'Vender', 'Stock', 'Carta'])
+    expect(textos).toEqual(['Inicio', 'Vender', 'Stock', 'Caja', 'Historial', 'Carta'])
   })
 
   it('marca la pantalla en la que se está', async () => {
@@ -54,13 +54,20 @@ describe('PlantillaApp', () => {
   })
 
   it('salir avisa a la API y vuelve al login', async () => {
-    const fetch = simularFetch(respuesta(204))
+    // El inicio pide primero la caja, el stock y los pedidos por cobrar; después viene la salida.
+    const fetch = simularFetch(
+      errorDeApi(404, 'no_hay_caja_abierta'),
+      respuesta(200, []),
+      respuesta(200, []),
+      respuesta(204),
+    )
     const plantilla = montar()
+    await flushPromises()
 
     await plantilla.get('.encabezado__salir').trigger('click')
     await flushPromises()
 
-    expect(llamada(fetch, 0).metodo).toBe('DELETE')
+    expect(llamada(fetch, 3).metodo).toBe('DELETE')
     expect(useSesion().entro).toBe(false)
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('login'))
   })
@@ -91,7 +98,22 @@ describe('opciones del menú', () => {
     expect(opcionesPara(true, opciones).map((o) => o.nombre)).toEqual(['carta', 'usuarios'])
   })
 
-  it('por ahora todos ven Inicio, Vender, Stock y Carta', () => {
-    expect(opcionesPara(false).map((o) => o.nombre)).toEqual(['inicio', 'vender', 'stock', 'carta'])
+  it('todos ven Inicio, Vender, Stock, Caja, Historial y Carta', () => {
+    expect(opcionesPara(false).map((o) => o.nombre)).toEqual([
+      'inicio',
+      'vender',
+      'stock',
+      'caja',
+      'historial',
+      'carta',
+    ])
+  })
+
+  it('el administrador además ve el Resumen y los Usuarios', () => {
+    expect(opcionesPara(true).map((o) => o.nombre)).toEqual(
+      expect.arrayContaining(['resumen', 'usuarios']),
+    )
+    expect(opcionesPara(false).map((o) => o.nombre)).not.toContain('resumen')
+    expect(opcionesPara(false).map((o) => o.nombre)).not.toContain('usuarios')
   })
 })

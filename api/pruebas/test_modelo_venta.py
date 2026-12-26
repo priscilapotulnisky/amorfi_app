@@ -11,7 +11,7 @@ from amorfi.modelos import (
     Caja,
     Categoria,
     ItemDeVenta,
-    MedioDePago,
+    MedioDePrecios,
     Producto,
     Rol,
     TipoDeItem,
@@ -52,7 +52,7 @@ def guardar_venta(ids: dict[str, int], items: list[ItemDeVenta], **cambios: Any)
     datos: dict[str, Any] = {
         "usuario_id": ids["usuario"],
         "caja_id": ids["caja"],
-        "medio_de_precios": MedioDePago.EFECTIVO,
+        "medio_de_precios": MedioDePrecios.EFECTIVO,
         "subtotal": subtotal,
         "total": subtotal,
         "pagado_efectivo": subtotal,

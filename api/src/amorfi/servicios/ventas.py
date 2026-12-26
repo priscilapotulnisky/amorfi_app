@@ -8,8 +8,9 @@ from amorfi.modelos import (
     Caja,
     Categoria,
     ComponenteDePromo,
+    FormaDePizza,
     ItemDeVenta,
-    MedioDePago,
+    MedioDePrecios,
     Producto,
     PromoAplicada,
     TipoDeItem,
@@ -20,6 +21,7 @@ from amorfi.servicios import stock
 from amorfi.servicios.precios import (
     ErrorDeVenta,
     calcular_total,
+    con_recargo_de_credito,
     controlar_pagos,
     precio_miti_miti,
     precio_segun_medio,
@@ -31,19 +33,21 @@ from amorfi.servicios.promos import Clave, PromoDisponible, ResultadoDePromos, m
 
 @dataclass(frozen=True)
 class ItemDeProducto:
-    """Un producto del catálogo."""
+    """Un producto del catálogo. Si es una pizza, con su forma (piedra o molde)."""
 
     producto_id: int
     cantidad: int = 1
+    forma: FormaDePizza | None = None
 
 
 @dataclass(frozen=True)
 class ItemMitiMiti:
-    """Mitad de una pizza y mitad de otra."""
+    """Mitad de una pizza y mitad de otra, con su forma (la de la pizza entera)."""
 
     producto_id: int
     segundo_producto_id: int
     cantidad: int = 1
+    forma: FormaDePizza | None = None
 
 
 @dataclass(frozen=True)
@@ -60,11 +64,12 @@ type ItemPedido = ItemDeProducto | ItemMitiMiti | ItemLibre
 
 @dataclass(frozen=True)
 class DatosDeVenta:
-    medio_de_precios: MedioDePago
+    medio_de_precios: MedioDePrecios
     items: Sequence[ItemPedido]
     pagado_efectivo: int
     pagado_transferencia: int
     descuento: int = 0
+    pagado_credito: int = 0
     cliente: str | None = None
     nota: str | None = None
 
@@ -129,9 +134,16 @@ def texto_opcional(texto: str | None) -> str | None:
 
 
 def armar_item(
-    pedido: ItemPedido, disponibles: dict[int, Producto], medio: MedioDePago
+    pedido: ItemPedido, disponibles: dict[int, Producto], medio: MedioDePrecios
 ) -> ItemDeVenta:
-    """Arma un ítem con el nombre y el precio de este momento."""
+    """Arma un ítem con el nombre y el precio de este momento.
+
+    Con crédito, todo sale el precio de transferencia + 10%: también el miti miti (que se
+    calcula como por transferencia y después lleva el recargo) y el ítem libre.
+    """
+    credito = medio is MedioDePrecios.CREDITO
+    # El miti miti y el ítem libre se calculan con el precio base y el recargo va al final.
+    medio_base = MedioDePrecios.TRANSFERENCIA if credito else medio
     if pedido.cantidad <= 0:
         raise ItemInvalido("La cantidad tiene que ser mayor que cero.")
 
@@ -142,15 +154,27 @@ def armar_item(
         return producto
 
     def precio(producto: Producto) -> int:
-        return precio_segun_medio(producto.precio_efectivo, producto.precio_transferencia, medio)
+        return precio_segun_medio(
+            producto.precio_efectivo, producto.precio_transferencia, medio_base
+        )
+
+    def controlar_forma(es_pizza: bool, forma: FormaDePizza | None) -> None:
+        """Las pizzas tienen que decir si son a la piedra o al molde; lo demás, no."""
+        if es_pizza and forma is None:
+            raise ItemInvalido("Falta elegir si la pizza es a la piedra o al molde.")
+        if not es_pizza and forma is not None:
+            raise ItemInvalido("Solo las pizzas son a la piedra o al molde.")
 
     # Vacíos en un ítem libre; el segundo, solo en un miti miti.
     producto_id: int | None
     segundo_id: int | None
+    forma: FormaDePizza | None = None
 
     match pedido:
         case ItemDeProducto():
             producto = disponible(pedido.producto_id)
+            controlar_forma(producto.categoria is Categoria.PIZZA, pedido.forma)
+            forma = pedido.forma
             tipo, nombre, precio_unitario = TipoDeItem.PRODUCTO, producto.nombre, precio(producto)
             producto_id, segundo_id = producto.id, None
 
@@ -159,6 +183,8 @@ def armar_item(
             segunda = disponible(pedido.segundo_producto_id)
             if primera.categoria is not Categoria.PIZZA or segunda.categoria is not Categoria.PIZZA:
                 raise MitiMitiInvalido()
+            controlar_forma(True, pedido.forma)
+            forma = pedido.forma
             tipo = TipoDeItem.MITI_MITI
             nombre = f"Miti miti: {primera.nombre} / {segunda.nombre}"
             precio_unitario = precio_miti_miti(precio(primera), precio(segunda))
@@ -173,11 +199,15 @@ def armar_item(
             tipo, nombre, precio_unitario = TipoDeItem.LIBRE, nombre_libre, pedido.precio
             producto_id, segundo_id = None, None
 
+    if credito:
+        precio_unitario = con_recargo_de_credito(precio_unitario)
+
     return ItemDeVenta(
         tipo=tipo,
         producto_id=producto_id,
         segundo_producto_id=segundo_id,
         nombre=nombre,
+        forma=forma,
         cantidad=pedido.cantidad,
         precio_unitario=precio_unitario,
         subtotal=precio_unitario * pedido.cantidad,
@@ -205,16 +235,23 @@ def clave_de_componente(componente: ComponenteDePromo) -> Clave:
     raise ValueError(f"El componente {componente.id} no tiene producto ni categoría.")
 
 
-def promos_disponibles(medio: MedioDePago) -> list[PromoDisponible]:
-    """Las promos activas, con el precio del medio de la venta.
+def promos_disponibles(medio: MedioDePrecios) -> list[PromoDisponible]:
+    """Las promos activas, con el precio del medio de la venta (con crédito, el de
+    transferencia + 10%).
 
-    Las que no tienen precio para ese medio (la docena, por transferencia) no entran.
+    Las que no tienen precio para ese medio (la docena, por transferencia o con crédito)
+    no entran.
     """
     disponibles = []
     for promo in promos.listar(solo_activas=True):
-        precio = (
-            promo.precio_efectivo if medio is MedioDePago.EFECTIVO else promo.precio_transferencia
-        )
+        if medio is MedioDePrecios.EFECTIVO:
+            precio = promo.precio_efectivo
+        elif promo.precio_transferencia is None:
+            precio = None
+        elif medio is MedioDePrecios.CREDITO:
+            precio = con_recargo_de_credito(promo.precio_transferencia)
+        else:
+            precio = promo.precio_transferencia
         if precio is None:
             continue
         componentes: dict[Clave, int] = {}
@@ -276,7 +313,7 @@ class Cotizacion:
 
 
 def armar_cotizacion(
-    medio: MedioDePago, pedido: Sequence[ItemPedido], descuento: int
+    medio: MedioDePrecios, pedido: Sequence[ItemPedido], descuento: int
 ) -> tuple[Cotizacion, dict[int, Producto]]:
     """Calcula el pedido con los precios de este momento.
 
@@ -297,7 +334,7 @@ def armar_cotizacion(
     return Cotizacion(items, subtotal, resultado, descuento, total), disponibles
 
 
-def cotizar(medio: MedioDePago, pedido: Sequence[ItemPedido], descuento: int = 0) -> Cotizacion:
+def cotizar(medio: MedioDePrecios, pedido: Sequence[ItemPedido], descuento: int = 0) -> Cotizacion:
     """Cuánto sale un pedido, sin guardar nada: para saber cuánto cobrar antes de vender.
 
     Usa el mismo cálculo que registrar_venta, así el total es siempre el mismo.
@@ -309,6 +346,17 @@ def cotizar(medio: MedioDePago, pedido: Sequence[ItemPedido], descuento: int = 0
 
 def registrar_venta(datos: DatosDeVenta, usuario_id: int) -> Venta:
     """Arma la venta con los precios de este momento, la controla y la guarda.
+
+    (Ver guardar_venta: esto es lo mismo, y además confirma.)
+    """
+    venta = guardar_venta(datos, usuario_id)
+    transaccion.confirmar()
+    return venta
+
+
+def guardar_venta(datos: DatosDeVenta, usuario_id: int) -> Venta:
+    """Arma la venta con los precios de este momento, la controla y la deja lista para
+    guardar, sin confirmar (así el cobro de un pedido la hace junto con sus otros cambios).
 
     Lanza un ErrorDeVenta (con un mensaje claro) si algo no está bien: un producto que
     no existe o está desactivado, un miti miti que no es de pizzas, un descuento mayor
@@ -322,7 +370,13 @@ def registrar_venta(datos: DatosDeVenta, usuario_id: int) -> Venta:
         raise SinCajaAbierta()
 
     cotizacion, disponibles = armar_cotizacion(datos.medio_de_precios, datos.items, datos.descuento)
-    controlar_pagos(cotizacion.total, datos.pagado_efectivo, datos.pagado_transferencia)
+    controlar_pagos(
+        cotizacion.total,
+        datos.medio_de_precios,
+        datos.pagado_efectivo,
+        datos.pagado_transferencia,
+        datos.pagado_credito,
+    )
 
     # La caja y el stock se bloquean al final, justo antes de guardar: así los bloqueos
     # duran lo menos posible. Siempre en el mismo orden: primero la caja, después los
@@ -341,6 +395,7 @@ def registrar_venta(datos: DatosDeVenta, usuario_id: int) -> Venta:
         total=cotizacion.total,
         pagado_efectivo=datos.pagado_efectivo,
         pagado_transferencia=datos.pagado_transferencia,
+        pagado_credito=datos.pagado_credito,
         cliente=texto_opcional(datos.cliente),
         nota=texto_opcional(datos.nota),
         items=cotizacion.items,
@@ -351,7 +406,6 @@ def registrar_venta(datos: DatosDeVenta, usuario_id: int) -> Venta:
     )
     ventas.agregar(venta)
     stock.descontar_venta(venta.id, unidades, usuario_id)
-    transaccion.confirmar()
     return venta
 
 

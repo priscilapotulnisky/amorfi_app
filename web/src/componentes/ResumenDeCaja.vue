@@ -1,0 +1,133 @@
+<script setup lang="ts">
+/**
+ * Los números de una caja, en cada medio: con cuánto arrancó, cuánto se vendió, cuánto
+ * se gastó y cuánto debería haber. Sirve para la caja abierta y para las ya cerradas.
+ * Lo cobrado con crédito entra a Mercado Pago: va sumado ahí, y abajo se aclara cuánto fue.
+ */
+import { computed } from 'vue'
+
+import type { Caja } from '@/servicios/caja'
+import { formatearPrecio } from '@/utilidades/formato'
+
+const props = defineProps<{ caja: Caja }>()
+
+const filas = computed(() => [
+  {
+    nombre: 'Inicial',
+    efectivo: props.caja.efectivo_inicial,
+    transferencia: props.caja.transferencia_inicial,
+  },
+  {
+    nombre: 'Ventas',
+    efectivo: props.caja.ventas_efectivo,
+    transferencia: props.caja.ventas_transferencia + props.caja.ventas_credito,
+    signo: '+',
+  },
+  {
+    nombre: 'Gastos',
+    efectivo: props.caja.gastos_efectivo,
+    transferencia: props.caja.gastos_transferencia,
+    signo: '−',
+  },
+])
+</script>
+
+<template>
+  <div class="resumen">
+    <table class="resumen__tabla">
+      <caption class="resumen__oculto">
+        Números de la caja
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col"><span class="resumen__oculto">Concepto</span></th>
+          <th scope="col">Efectivo</th>
+          <th scope="col">Mercado Pago</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="fila in filas" :key="fila.nombre">
+          <th scope="row">{{ fila.nombre }}</th>
+          <td>{{ fila.signo ?? '' }} {{ formatearPrecio(fila.efectivo) }}</td>
+          <td>{{ fila.signo ?? '' }} {{ formatearPrecio(fila.transferencia) }}</td>
+        </tr>
+      </tbody>
+      <tfoot>
+        <tr>
+          <th scope="row">{{ caja.abierta ? 'Debería haber' : 'Al cerrar había' }}</th>
+          <td>{{ formatearPrecio(caja.efectivo_esperado) }}</td>
+          <td>{{ formatearPrecio(caja.transferencia_esperada) }}</td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <p v-if="caja.ventas_credito" class="resumen__credito">
+      Mercado Pago incluye <strong>{{ formatearPrecio(caja.ventas_credito) }}</strong> cobrados con
+      crédito.
+    </p>
+
+    <p class="resumen__ventas">
+      {{ caja.cantidad_de_ventas }} {{ caja.cantidad_de_ventas === 1 ? 'venta' : 'ventas' }} · total
+      vendido <strong>{{ formatearPrecio(caja.total_vendido) }}</strong>
+    </p>
+  </div>
+</template>
+
+<style scoped>
+.resumen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-3);
+}
+
+.resumen__tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.resumen__tabla th,
+.resumen__tabla td {
+  padding: var(--espacio-2) var(--espacio-2);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.resumen__tabla th[scope='row'] {
+  font-weight: 600;
+  text-align: left;
+}
+
+.resumen__tabla thead th {
+  color: var(--texto-suave);
+  font-size: var(--tamano-chico);
+  font-weight: 600;
+}
+
+.resumen__tabla tbody tr + tr {
+  border-top: 1px solid var(--crema-borde);
+}
+
+.resumen__tabla tfoot tr {
+  border-top: 2px solid var(--texto);
+  font-size: var(--tamano-grande);
+  font-weight: 700;
+}
+
+.resumen__ventas,
+.resumen__credito {
+  color: var(--texto-suave);
+}
+
+.resumen__credito {
+  font-size: var(--tamano-chico);
+}
+
+.resumen__oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+</style>

@@ -37,7 +37,7 @@ def una_venta(ids: dict[str, int], **cambios: Any) -> dict[str, Any]:
     """Una venta válida: una muzzarella en efectivo. Se le pueden cambiar campos."""
     return {
         "medio_de_precios": "efectivo",
-        "items": [{"tipo": "producto", "producto_id": ids["muzza"]}],
+        "items": [{"tipo": "producto", "producto_id": ids["muzza"], "forma": "piedra"}],
         "pagado_efectivo": 8000,
         "pagado_transferencia": 0,
         **cambios,
@@ -56,11 +56,12 @@ def test_el_empleado_registra_una_venta(empleado: FlaskClient, ids: dict[str, in
         ids,
         medio_de_precios="transferencia",
         items=[
-            {"tipo": "producto", "producto_id": ids["muzza"], "cantidad": 2},
+            {"tipo": "producto", "producto_id": ids["muzza"], "cantidad": 2, "forma": "molde"},
             {
                 "tipo": "miti_miti",
                 "producto_id": ids["muzza"],
                 "segundo_producto_id": ids["fugazzeta"],
+                "forma": "piedra",
             },
             {"tipo": "libre", "nombre": "Baño", "precio": 500},
         ],
@@ -82,6 +83,7 @@ def test_el_empleado_registra_una_venta(empleado: FlaskClient, ids: dict[str, in
         "Miti miti: Muzzarella / Fugazzeta",
         "Baño",
     ]
+    assert [item["forma"] for item in datos["items"]] == ["molde", "piedra", None]
     assert (datos["cliente"], datos["nota"], datos["anulada"]) == ("Juan", "sin aceitunas", False)
 
 
@@ -122,6 +124,10 @@ def test_no_se_puede_vender_un_producto_desactivado(
         ({"items": [{"tipo": "combo"}]}, "items.0"),
         ({"items": [{"tipo": "libre", "nombre": "Baño"}]}, "items.0.libre.precio"),
         ({"items": [{"tipo": "producto", "producto_id": "1"}]}, "items.0.producto.producto_id"),
+        (
+            {"items": [{"tipo": "producto", "producto_id": 1, "forma": "horno"}]},
+            "items.0.producto.forma",
+        ),
         ({"pagado_efectivo": -1}, "pagado_efectivo"),
         ({"medio_de_precios": "tarjeta"}, "medio_de_precios"),
         ({"total": 8000}, "total"),
@@ -131,6 +137,7 @@ def test_no_se_puede_vender_un_producto_desactivado(
         "tipo_raro",
         "libre_sin_precio",
         "id_texto",
+        "forma_rara",
         "pago_negativo",
         "medio",
         "de_mas",

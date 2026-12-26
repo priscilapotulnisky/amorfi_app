@@ -40,10 +40,10 @@ def venta_no_encontrada() -> tuple[Response, int]:
 def a_item_pedido(item: ItemNuevo) -> servicio_ventas.ItemPedido:
     """Pasa un ítem del esquema (lo que llegó por HTTP) al formato del servicio."""
     if isinstance(item, ItemDeProductoNuevo):
-        return servicio_ventas.ItemDeProducto(item.producto_id, item.cantidad)
+        return servicio_ventas.ItemDeProducto(item.producto_id, item.cantidad, item.forma)
     if isinstance(item, ItemMitiMitiNuevo):
         return servicio_ventas.ItemMitiMiti(
-            item.producto_id, item.segundo_producto_id, item.cantidad
+            item.producto_id, item.segundo_producto_id, item.cantidad, item.forma
         )
     return servicio_ventas.ItemLibre(item.nombre, item.precio, item.cantidad)
 
@@ -92,6 +92,7 @@ def registrar_venta() -> tuple[Response, int]:
         items=[a_item_pedido(item) for item in datos.items],
         pagado_efectivo=datos.pagado_efectivo,
         pagado_transferencia=datos.pagado_transferencia,
+        pagado_credito=datos.pagado_credito,
         descuento=datos.descuento,
         cliente=datos.cliente,
         nota=datos.nota,
@@ -109,7 +110,7 @@ def registrar_venta() -> tuple[Response, int]:
 @ventas.get("/ventas")
 @requiere_rol(*LOS_DOS_ROLES)
 def listar_ventas() -> Response:
-    """El historial: las ventas de la más nueva a la más vieja, de a páginas.
+    """El historial: las ventas en orden de llegada (la más vieja primero), de a páginas.
 
     Filtros opcionales: desde y hasta (días, incluidos), caja_id e incluir_anuladas.
     """

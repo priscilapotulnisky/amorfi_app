@@ -5,10 +5,13 @@ Así se pueden probar solas, con muchos casos y en milisegundos.
 Las promos y la docena se suman en la etapa 5.
 """
 
-from amorfi.modelos import MedioDePago
+from amorfi.modelos import MedioDePrecios
 
 # El miti miti se redondea hacia arriba a un múltiplo de este valor.
 MULTIPLO_MITI_MITI = 500
+
+# Con crédito se cobra el precio de transferencia más este porcentaje.
+RECARGO_CREDITO = 10
 
 
 class ErrorDeVenta(Exception):
@@ -36,16 +39,33 @@ class PagoInvalido(ErrorDeVenta):
     codigo = "pago_invalido"
 
     def __init__(self, total: int) -> None:
-        super().__init__(f"Lo pagado en efectivo y por transferencia tiene que sumar ${total}.")
+        super().__init__(f"Lo pagado tiene que sumar ${total}.")
         self.total = total
 
 
+class PagoConCreditoInvalido(ErrorDeVenta):
+    """El crédito y los precios de crédito no van juntos."""
+
+    codigo = "pago_con_credito_invalido"
+
+
+def con_recargo_de_credito(precio: int) -> int:
+    """El precio de transferencia más el 10% del crédito, redondeado al peso.
+
+    Ejemplo: $8500 -> $9350. Con enteros (sin decimales): * 110 / 100, y el + 50 hace que
+    la mitad de un peso redondee hacia arriba.
+    """
+    return (precio * (100 + RECARGO_CREDITO) + 50) // 100
+
+
 def precio_segun_medio(
-    precio_efectivo: int, precio_transferencia: int, medio_de_pago: MedioDePago
+    precio_efectivo: int, precio_transferencia: int, medio: MedioDePrecios
 ) -> int:
     """El precio que se cobra de un producto según con qué precios se cobra la venta."""
-    if medio_de_pago is MedioDePago.EFECTIVO:
+    if medio is MedioDePrecios.EFECTIVO:
         return precio_efectivo
+    if medio is MedioDePrecios.CREDITO:
+        return con_recargo_de_credito(precio_transferencia)
     return precio_transferencia
 
 
@@ -69,9 +89,25 @@ def calcular_total(subtotal: int, descuento: int) -> int:
     return subtotal - descuento
 
 
-def controlar_pagos(total: int, pagado_efectivo: int, pagado_transferencia: int) -> None:
-    """Lanza PagoInvalido si algún monto es negativo o si no suman exactamente el total."""
-    if pagado_efectivo < 0 or pagado_transferencia < 0:
+def controlar_pagos(
+    total: int,
+    medio: MedioDePrecios,
+    pagado_efectivo: int,
+    pagado_transferencia: int,
+    pagado_credito: int = 0,
+) -> None:
+    """Controla cómo se paga la venta.
+
+    Lanza PagoInvalido si algún monto es negativo o si no suman exactamente el total, y
+    PagoConCreditoInvalido si se paga con crédito sin los precios de crédito, o si con
+    los precios de crédito no se paga nada con crédito.
+    """
+    pagos = (pagado_efectivo, pagado_transferencia, pagado_credito)
+    if any(pago < 0 for pago in pagos) or sum(pagos) != total:
         raise PagoInvalido(total)
-    if pagado_efectivo + pagado_transferencia != total:
-        raise PagoInvalido(total)
+    if pagado_credito > 0 and medio is not MedioDePrecios.CREDITO:
+        raise PagoConCreditoInvalido("Para pagar con crédito, la venta va con precios de crédito.")
+    if medio is MedioDePrecios.CREDITO and pagado_credito == 0 and total > 0:
+        raise PagoConCreditoInvalido(
+            "Con precios de crédito, una parte (o todo) se paga con crédito."
+        )

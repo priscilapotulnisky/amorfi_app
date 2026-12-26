@@ -5,7 +5,7 @@ from ayudantes import CONTRASENA, entrar_como, enviar
 from flask.testing import FlaskClient
 
 from amorfi.extensiones import db
-from amorfi.modelos import Categoria, MedioDePago, Rol, Venta
+from amorfi.modelos import Categoria, FormaDePizza, MedioDePrecios, Rol, Venta
 from amorfi.servicios.caja import abrir_caja, cerrar_caja, consultar_caja
 from amorfi.servicios.productos import DatosDeProducto, crear_producto
 from amorfi.servicios.stock import ItemDeProduccion, cargar_produccion, consultar_stock
@@ -33,7 +33,10 @@ def ids(bd: None) -> dict[str, int]:
 def vender(ids: dict[str, int], efectivo: int = 8000, transferencia: int = 0) -> Venta:
     """Una muzzarella con precios de efectivo, pagada como se indique."""
     datos = DatosDeVenta(
-        MedioDePago.EFECTIVO, [ItemDeProducto(ids["muzza"])], efectivo, transferencia
+        MedioDePrecios.EFECTIVO,
+        [ItemDeProducto(ids["muzza"], forma=FormaDePizza.PIEDRA)],
+        efectivo,
+        transferencia,
     )
     return registrar_venta(datos, ids["usuario"])
 
@@ -97,7 +100,7 @@ def test_anular_en_la_caja_abierta_descuenta_de_la_caja(ids: dict[str, int]) -> 
 
 def test_una_venta_de_una_caja_cerrada_no_se_anula(ids: dict[str, int]) -> None:
     caja = abrir_caja(0, 0, ids["usuario"])
-    datos = DatosDeVenta(MedioDePago.EFECTIVO, [ItemDeProducto(ids["carne"], 4)], 8800, 0)
+    datos = DatosDeVenta(MedioDePrecios.EFECTIVO, [ItemDeProducto(ids["carne"], 4)], 8800, 0)
     venta = registrar_venta(datos, ids["usuario"])
     cerrar_caja(ids["usuario"])
     abrir_caja(0, 0, ids["usuario"])  # aunque haya otra abierta
@@ -123,7 +126,7 @@ def test_la_ruta_avisa_que_no_hay_caja(cliente: FlaskClient, ids: dict[str, int]
         "/api/ventas",
         {
             "medio_de_precios": "efectivo",
-            "items": [{"tipo": "producto", "producto_id": ids["muzza"]}],
+            "items": [{"tipo": "producto", "producto_id": ids["muzza"], "forma": "piedra"}],
             "pagado_efectivo": 8000,
             "pagado_transferencia": 0,
         },

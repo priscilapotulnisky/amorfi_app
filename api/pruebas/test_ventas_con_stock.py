@@ -10,7 +10,15 @@ from flask import Flask
 from flask.testing import FlaskClient
 
 from amorfi.extensiones import db
-from amorfi.modelos import Categoria, MedioDePago, MovimientoDeStock, Rol, TipoDeMovimiento, Venta
+from amorfi.modelos import (
+    Categoria,
+    FormaDePizza,
+    MedioDePrecios,
+    MovimientoDeStock,
+    Rol,
+    TipoDeMovimiento,
+    Venta,
+)
 from amorfi.repositorios import movimientos_de_stock
 from amorfi.servicios.caja import abrir_caja
 from amorfi.servicios.productos import DatosDeProducto, crear_producto
@@ -62,7 +70,7 @@ def ids(bd: None) -> dict[str, int]:
 
 
 def vender(ids: dict[str, int], items: list[ItemPedido], total: int) -> Venta:
-    return registrar_venta(DatosDeVenta(MedioDePago.EFECTIVO, items, total, 0), ids["usuario"])
+    return registrar_venta(DatosDeVenta(MedioDePrecios.EFECTIVO, items, total, 0), ids["usuario"])
 
 
 def stock_por_nombre() -> dict[str, int]:
@@ -153,9 +161,9 @@ def test_lo_que_no_lleva_stock_se_vende_sin_produccion(ids: dict[str, int]) -> N
     venta = vender(
         ids,
         [
-            ItemDeProducto(ids["muzza"]),
+            ItemDeProducto(ids["muzza"], forma=FormaDePizza.PIEDRA),
             ItemDeProducto(ids["coca"]),
-            ItemMitiMiti(ids["muzza"], ids["fuga"]),
+            ItemMitiMiti(ids["muzza"], ids["fuga"], forma=FormaDePizza.PIEDRA),
             ItemLibre("Baño", 500),
         ],
         19500,
@@ -168,7 +176,11 @@ def test_lo_que_no_lleva_stock_se_vende_sin_produccion(ids: dict[str, int]) -> N
 
 
 def test_anular_devuelve_el_stock(ids: dict[str, int]) -> None:
-    venta = vender(ids, [ItemDeProducto(ids["carne"], 4), ItemDeProducto(ids["muzza"])], 16800)
+    venta = vender(
+        ids,
+        [ItemDeProducto(ids["carne"], 4), ItemDeProducto(ids["muzza"], forma=FormaDePizza.PIEDRA)],
+        16800,
+    )
     assert stock_por_nombre()["Carne"] == 6
 
     anular_venta(venta.id, ids["usuario"])

@@ -10,6 +10,7 @@ from amorfi.configuracion import obtener_configuracion
 from amorfi.errores import registrar_manejadores_de_errores
 from amorfi.extensiones import iniciar_extensiones
 from amorfi.rutas.caja import caja
+from amorfi.rutas.pedidos import pedidos
 from amorfi.rutas.productos import productos
 from amorfi.rutas.promos import promos
 from amorfi.rutas.resumen import resumen
@@ -59,5 +60,6 @@ def crear_app(entorno: str | None = None) -> Flask:
     app.register_blueprint(stock, url_prefix="/api")
     app.register_blueprint(caja, url_prefix="/api")
     app.register_blueprint(resumen, url_prefix="/api")
+    app.register_blueprint(pedidos, url_prefix="/api")
 
     return app

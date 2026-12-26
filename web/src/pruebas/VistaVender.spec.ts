@@ -21,6 +21,7 @@ const CAJA = {
   cantidad_de_ventas: 0,
   ventas_efectivo: 0,
   ventas_transferencia: 0,
+  ventas_credito: 0,
   total_vendido: 0,
   gastos_efectivo: 0,
   gastos_transferencia: 0,
@@ -98,6 +99,8 @@ function simularApi(respuestas: Respuestas = {}) {
   const todas: Respuestas = {
     'GET /api/productos': () => respuesta(200, PRODUCTOS),
     'GET /api/stock': () => respuesta(200, STOCK),
+    'GET /api/pedidos': () => respuesta(200, []),
+    'GET /api/promos': () => respuesta(200, []),
     ...respuestas,
   }
   const simulado = vi.fn<typeof fetch>(async (direccion, opciones) => {
@@ -149,8 +152,14 @@ async function abrirCon(vista: Vista, efectivo: string, transferencia: string) {
   await flushPromises()
 }
 
-function botonDe(vista: Vista, nombre: string) {
-  return vista.findAll('button.producto').find((b) => b.text().startsWith(nombre))!
+/**
+ * El botón que suma ese producto. Las pizzas tienen dos (Piedra y Molde): por defecto,
+ * el de Piedra.
+ */
+function botonDe(vista: Vista, nombre: string, forma: 'Piedra' | 'Molde' = 'Piedra') {
+  const producto = vista.findAll('.producto').find((p) => p.text().startsWith(nombre))!
+  if (producto.element.tagName === 'BUTTON') return producto
+  return producto.findAll('button').find((b) => b.text().startsWith(forma))!
 }
 
 describe('VistaVender: la caja', () => {
@@ -159,7 +168,7 @@ describe('VistaVender: la caja', () => {
     const vista = await montar()
 
     expect(vista.text()).not.toContain('Abrir la caja')
-    expect(vista.findAll('button.producto').map((b) => b.text())).toHaveLength(3)
+    expect(vista.findAll('.producto')).toHaveLength(3)
   })
 
   it('sin caja, pide abrirla; al abrirla, muestra los productos', async () => {
@@ -176,6 +185,26 @@ describe('VistaVender: la caja', () => {
       { efectivo_inicial: 15000, transferencia_inicial: 0 },
     ])
     expect(vista.find('button.producto').exists()).toBe(true)
+  })
+
+  it('sin caja igual se arma el pedido y se guarda, pero no se cobra', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    simularApi({
+      'GET /api/caja': SIN_CAJA(),
+      'POST /api/ventas/cotizar': () => respuesta(200, cotizacion(8000)),
+    })
+    const vista = await montar()
+
+    await botonDe(vista, 'Muzzarella').trigger('click')
+    vi.advanceTimersByTime(300)
+    await flushPromises()
+
+    const botones = vista.findAll('button')
+    expect(botones.find((b) => b.text().startsWith('Cobrar'))!.attributes('disabled')).toBeDefined()
+    expect(
+      botones.find((b) => b.text() === 'Guardar sin cobrar')!.attributes('disabled'),
+    ).toBeUndefined()
+    expect(vista.text()).toContain('Para cobrar, primero abrí la caja.')
   })
 
   it('un monto mal escrito no se manda', async () => {
@@ -268,6 +297,22 @@ describe('VistaVender: armar el pedido', () => {
     ])
   })
 
+  it('cada pizza se suma a la piedra o al molde, en líneas separadas', async () => {
+    simularApi({ 'GET /api/caja': respuesta(200, CAJA) })
+    const vista = await montar()
+
+    await botonDe(vista, 'Muzzarella', 'Piedra').trigger('click')
+    await botonDe(vista, 'Muzzarella', 'Molde').trigger('click')
+    await botonDe(vista, 'Muzzarella', 'Molde').trigger('click')
+
+    expect(vista.findAll('.linea__nombre').map((l) => l.text())).toEqual([
+      'Muzzarella · Piedra',
+      'Muzzarella · Molde',
+    ])
+    // Cada botón muestra cuántas de esa forma hay en el pedido.
+    expect(botonDe(vista, 'Muzzarella', 'Molde').text()).toBe('Molde 2')
+  })
+
   it('pide el total a la API un instante después del último cambio', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const fetch = simularApi({
@@ -287,7 +332,7 @@ describe('VistaVender: armar el pedido', () => {
     expect(llamadasA(fetch, 'POST /api/ventas/cotizar')).toEqual([
       {
         medio_de_precios: 'efectivo',
-        items: [{ tipo: 'producto', producto_id: 1, cantidad: 2 }],
+        items: [{ tipo: 'producto', producto_id: 1, cantidad: 2, forma: 'piedra' }],
         descuento: 0,
       },
     ])
@@ -388,6 +433,7 @@ describe('VistaVender: cobrar', () => {
     total: 16000,
     pagado_efectivo: 16000,
     pagado_transferencia: 0,
+    pagado_credito: 0,
     cliente: null,
     nota: null,
     anulada: false,
@@ -442,9 +488,10 @@ describe('VistaVender: cobrar', () => {
     expect(llamadasA(fetch, 'POST /api/ventas')).toEqual([
       {
         medio_de_precios: 'efectivo',
-        items: [{ tipo: 'producto', producto_id: 1, cantidad: 2 }],
+        items: [{ tipo: 'producto', producto_id: 1, cantidad: 2, forma: 'piedra' }],
         pagado_efectivo: 16000,
         pagado_transferencia: 0,
+        pagado_credito: 0,
         descuento: 0,
         cliente: null,
         nota: null,
@@ -470,6 +517,64 @@ describe('VistaVender: cobrar', () => {
     expect([venta.pagado_efectivo, venta.pagado_transferencia]).toEqual([0, 16000])
   })
 
+  async function elegirCredito(vista: Vista) {
+    await vista
+      .findAll('[role=radio]')
+      .find((b) => b.text() === 'Crédito')!
+      .trigger('click')
+    await esperarElTotal()
+  }
+
+  it('con crédito, pide el total con esos precios y todo va con crédito', async () => {
+    const { vista, fetch } = await conUnPedido({ 'POST /api/ventas': respuesta(201, VENTA) })
+    // El botón muestra el precio de crédito: 8500 + 10%.
+    await elegirCredito(vista)
+    expect(botonDe(vista, 'Muzzarella').element.closest('.producto')!.textContent).toContain(
+      formatearPrecio(9350),
+    )
+
+    await cobrar(vista)
+
+    expect(llamadasA(fetch, 'POST /api/ventas/cotizar').at(-1).medio_de_precios).toBe('credito')
+    const [venta] = llamadasA(fetch, 'POST /api/ventas')
+    expect(venta.medio_de_precios).toBe('credito')
+    expect([venta.pagado_efectivo, venta.pagado_transferencia, venta.pagado_credito]).toEqual([
+      0, 0, 16000,
+    ])
+  })
+
+  it('con crédito, dividir: efectivo y transferencia, y el resto con crédito', async () => {
+    const { vista, fetch } = await conUnPedido({ 'POST /api/ventas': respuesta(201, VENTA) })
+    await elegirCredito(vista)
+
+    await vista.get('.cobro__interruptor input').setValue(true)
+    const [, efectivo, transferencia] = vista.findAll('.cobro input[inputmode=numeric]')
+    await efectivo!.setValue('10000')
+    await transferencia!.setValue('2000')
+    expect(vista.get('.cobro__resto').text()).toBe(`Con crédito: ${formatearPrecio(4000)}`)
+    // El vuelto, sobre la parte en efectivo.
+    await vista.get('.cobro__vuelto input').setValue('15000')
+    expect(vista.get('.cobro__vuelto-monto').text()).toBe(`Vuelto: ${formatearPrecio(5000)}`)
+
+    await cobrar(vista)
+
+    const [venta] = llamadasA(fetch, 'POST /api/ventas')
+    expect([venta.pagado_efectivo, venta.pagado_transferencia, venta.pagado_credito]).toEqual([
+      10000, 2000, 4000,
+    ])
+  })
+
+  it('con crédito, dividir: si no queda nada para el crédito, no deja cobrar', async () => {
+    const { vista } = await conUnPedido()
+    await elegirCredito(vista)
+
+    await vista.get('.cobro__interruptor input').setValue(true)
+    await vista.findAll('.cobro input[inputmode=numeric]')[1]!.setValue('16000')
+
+    expect(vista.text()).toContain('el resto va con crédito')
+    expect(botonCobrar(vista).attributes('disabled')).toBeDefined()
+  })
+
   it('dividir el pago: lo que no va en efectivo va por transferencia', async () => {
     const { vista, fetch } = await conUnPedido({ 'POST /api/ventas': respuesta(201, VENTA) })
 
@@ -492,6 +597,50 @@ describe('VistaVender: cobrar', () => {
 
     expect(vista.text()).toContain(`hasta ${formatearPrecio(16000)}`)
     expect(botonCobrar(vista).attributes('disabled')).toBeDefined()
+  })
+
+  it('paga con: calcula el vuelto y lo repite en el aviso de la venta', async () => {
+    const { vista, fetch } = await conUnPedido({ 'POST /api/ventas': respuesta(201, VENTA) })
+
+    await vista.get('.cobro__vuelto input').setValue('20.000')
+    expect(vista.get('.cobro__vuelto-monto').text()).toBe(`Vuelto: ${formatearPrecio(4000)}`)
+
+    await cobrar(vista)
+
+    // Lo cobrado no cambia: el vuelto solo se muestra.
+    const [venta] = llamadasA(fetch, 'POST /api/ventas')
+    expect(venta.pagado_efectivo).toBe(16000)
+    expect(vista.text()).toContain(`Vuelto: ${formatearPrecio(4000)}`)
+  })
+
+  it('paga con: si da menos, dice cuánto falta y no deja cobrar', async () => {
+    const { vista } = await conUnPedido()
+
+    await vista.get('.cobro__vuelto input').setValue('10000')
+
+    expect(vista.text()).toContain(`Faltan ${formatearPrecio(6000)}.`)
+    expect(botonCobrar(vista).attributes('disabled')).toBeDefined()
+  })
+
+  it('paga con: al dividir, el vuelto es sobre la parte en efectivo', async () => {
+    const { vista } = await conUnPedido()
+
+    await vista.get('.cobro__interruptor input').setValue(true)
+    await vista.findAll('.cobro input[inputmode=numeric]')[1]!.setValue('10000')
+    await vista.get('.cobro__vuelto input').setValue('10000')
+
+    expect(vista.get('.cobro__vuelto-monto').text()).toBe('Sin vuelto')
+  })
+
+  it('paga con: por transferencia no aparece', async () => {
+    const { vista } = await conUnPedido()
+    await vista
+      .findAll('[role=radio]')
+      .find((b) => b.text() === 'Transferencia')!
+      .trigger('click')
+    await esperarElTotal()
+
+    expect(vista.find('.cobro__vuelto').exists()).toBe(false)
   })
 
   it('el descuento se manda al calcular el total y al vender, con cliente y nota', async () => {
@@ -555,5 +704,389 @@ describe('VistaVender: cobrar', () => {
 
     expect(vista.text()).toContain('Abrir la caja')
     expect(usePedido().unidadesDe(1)).toBe(2)
+  })
+
+  describe('pedidos por cobrar', () => {
+    const PEDIDO = {
+      id: 5,
+      creado_en: '2026-12-26T19:00:00Z',
+      usuario_id: 1,
+      cliente: 'Juan',
+      nota: null,
+      pendiente: true,
+      cobrado_en: null,
+      venta_id: null,
+      cancelado_en: null,
+      items: [
+        {
+          id: 1,
+          tipo: 'producto' as const,
+          producto_id: 1,
+          segundo_producto_id: null,
+          nombre: null,
+          precio: null,
+          forma: 'piedra' as const,
+          cantidad: 1,
+        },
+      ],
+    }
+    const ITEMS = [{ tipo: 'producto', producto_id: 1, cantidad: 2, forma: 'piedra' }]
+
+    function botonGuardar(vista: Vista) {
+      return vista.findAll('button').find((b) => b.text().startsWith('Guardar'))!
+    }
+
+    /** Carga el pedido 5 (una muzzarella de Juan) y le suma otra. */
+    async function conElPedidoGuardado(respuestas: Respuestas = {}) {
+      usePedido().cargarPedido(PEDIDO, PRODUCTOS as never)
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      const fetch = simularApi({
+        'GET /api/caja': respuesta(200, CAJA),
+        'POST /api/ventas/cotizar': () => respuesta(200, cotizacion(16000)),
+        ...respuestas,
+      })
+      const vista = await montar()
+      await botonDe(vista, 'Muzzarella').trigger('click')
+      await esperarElTotal()
+      return { vista, fetch }
+    }
+
+    it('guardar sin cobrar lo anota, avisa y deja el pedido vacío', async () => {
+      const { vista, fetch } = await conUnPedido({
+        'POST /api/pedidos': respuesta(201, { ...PEDIDO, id: 8, cliente: 'Ana' }),
+      })
+      usePedido().cliente = ' Ana '
+
+      await botonGuardar(vista).trigger('click')
+      await flushPromises()
+
+      expect(botonGuardar(vista)).toBeUndefined()
+      expect(llamadasA(fetch, 'POST /api/pedidos')).toEqual([
+        { items: ITEMS, cliente: 'Ana', nota: null },
+      ])
+      expect(llamadasA(fetch, 'POST /api/ventas')).toEqual([])
+      expect(vista.text()).toContain('Pedido #8 guardado sin cobrar · Ana')
+      expect(usePedido().vacio).toBe(true)
+      expect(llamadasA(fetch, 'GET /api/stock')).toHaveLength(2)
+    })
+
+    it('si no se puede guardar, lo dice y el pedido sigue', async () => {
+      const { vista } = await conUnPedido({
+        'POST /api/pedidos': errorDeApi(400, 'producto_no_disponible', 'Ese producto no está.'),
+      })
+
+      await botonGuardar(vista).trigger('click')
+      await flushPromises()
+
+      expect(vista.text()).toContain('Ese producto no está.')
+      expect(usePedido().unidadesDe(1)).toBe(2)
+    })
+
+    it('un pedido guardado muestra su número y "Guardar cambios" lo edita', async () => {
+      const { vista, fetch } = await conElPedidoGuardado({
+        'PUT /api/pedidos/5': respuesta(200, PEDIDO),
+      })
+      expect(vista.get('#titulo-del-pedido').text()).toBe('Pedido #5 · Juan')
+      expect(botonGuardar(vista).text()).toBe('Guardar cambios')
+
+      await botonGuardar(vista).trigger('click')
+      await flushPromises()
+
+      expect(llamadasA(fetch, 'PUT /api/pedidos/5')).toEqual([
+        { items: ITEMS, cliente: 'Juan', nota: null },
+      ])
+      expect(llamadasA(fetch, 'POST /api/pedidos')).toEqual([])
+      expect(usePedido().pedidoGuardado).toBeNull()
+    })
+
+    it('cobrar un pedido guardado: guarda los cambios y lo cobra', async () => {
+      const { vista, fetch } = await conElPedidoGuardado({
+        'PUT /api/pedidos/5': respuesta(200, PEDIDO),
+        'POST /api/pedidos/5/cobrar': respuesta(201, { pedido: PEDIDO, venta: VENTA }),
+      })
+
+      await cobrar(vista)
+
+      expect(llamadasA(fetch, 'PUT /api/pedidos/5')).toHaveLength(1)
+      expect(llamadasA(fetch, 'POST /api/pedidos/5/cobrar')).toEqual([
+        {
+          medio_de_precios: 'efectivo',
+          pagado_efectivo: 16000,
+          pagado_transferencia: 0,
+          pagado_credito: 0,
+          descuento: 0,
+        },
+      ])
+      expect(llamadasA(fetch, 'POST /api/ventas')).toEqual([])
+      expect(vista.text()).toContain(`Venta registrada: ${formatearPrecio(16000)}`)
+      expect(usePedido().pedidoGuardado).toBeNull()
+    })
+
+    it('"Dejarlo para después" lo saca de la pantalla sin tocarlo', async () => {
+      const { vista, fetch } = await conElPedidoGuardado()
+
+      await vista
+        .findAll('button')
+        .find((b) => b.text() === 'Dejarlo para después')!
+        .trigger('click')
+
+      expect(usePedido().vacio).toBe(true)
+      expect(vista.get('#titulo-del-pedido').text()).toBe('Pedido')
+      expect(llamadasA(fetch, 'PUT /api/pedidos/5')).toEqual([])
+    })
+
+    it('después de guardar, la lista de pedidos por cobrar se vuelve a pedir', async () => {
+      const { vista, fetch } = await conUnPedido({
+        'POST /api/pedidos': respuesta(201, PEDIDO),
+        'GET /api/pedidos': [respuesta(200, []), respuesta(200, [PEDIDO])],
+      })
+
+      await botonGuardar(vista).trigger('click')
+      await flushPromises()
+
+      expect(llamadasA(fetch, 'GET /api/pedidos')).toHaveLength(2)
+      expect(vista.get('.por-cobrar').text()).toContain('#5 · Juan')
+    })
+  })
+})
+
+describe('VistaVender: la lista de pedidos por cobrar', () => {
+  const PEDIDO = {
+    id: 5,
+    creado_en: '2026-12-26T19:00:00Z',
+    usuario_id: 1,
+    cliente: 'Juan',
+    nota: 'Pasa a las 21',
+    pendiente: true,
+    cobrado_en: null,
+    venta_id: null,
+    cancelado_en: null,
+    items: [
+      {
+        id: 1,
+        tipo: 'producto',
+        producto_id: 1,
+        segundo_producto_id: null,
+        nombre: null,
+        precio: null,
+        forma: 'molde',
+        cantidad: 2,
+      },
+      {
+        id: 2,
+        tipo: 'producto',
+        producto_id: 4,
+        segundo_producto_id: null,
+        nombre: null,
+        precio: null,
+        forma: 'piedra',
+        cantidad: 1,
+      },
+    ],
+  }
+
+  function botonCon(vista: Vista, texto: string) {
+    return vista.findAll('button').find((b) => b.text() === texto)!
+  }
+
+  it('sin pedidos pendientes no se muestra', async () => {
+    simularApi({ 'GET /api/caja': respuesta(200, CAJA) })
+    const vista = await montar()
+
+    expect(vista.find('.por-cobrar').exists()).toBe(false)
+  })
+
+  it('muestra cada pedido con lo que lleva (también lo desactivado)', async () => {
+    simularApi({
+      'GET /api/caja': respuesta(200, CAJA),
+      'GET /api/pedidos': respuesta(200, [PEDIDO]),
+    })
+    const vista = await montar()
+
+    const lista = vista.get('.por-cobrar').text()
+    expect(lista).toContain('Por cobrar 1')
+    expect(lista).toContain('#5 · Juan')
+    expect(lista).toContain('2 Muzzarella · Molde, Vieja · Piedra')
+    expect(lista).toContain('Pasa a las 21')
+  })
+
+  it('abrir lo carga en el pedido y avisa lo que quedó afuera', async () => {
+    simularApi({
+      'GET /api/caja': respuesta(200, CAJA),
+      'GET /api/pedidos': respuesta(200, [PEDIDO]),
+      'POST /api/ventas/cotizar': () => respuesta(200, cotizacion(16000)),
+    })
+    const vista = await montar()
+
+    await botonCon(vista, 'Abrir').trigger('click')
+
+    expect(usePedido().pedidoGuardado).toBe(5)
+    expect(usePedido().unidadesDe(1, 'molde')).toBe(2)
+    expect(vista.text()).toContain('Un ítem quedó afuera')
+    expect(botonCon(vista, 'Abierto').attributes('disabled')).toBeDefined()
+  })
+
+  it('con algo armado en pantalla no deja abrir otro (para no perderlo)', async () => {
+    simularApi({
+      'GET /api/caja': respuesta(200, CAJA),
+      'GET /api/pedidos': respuesta(200, [PEDIDO]),
+      'POST /api/ventas/cotizar': () => respuesta(200, cotizacion(8000)),
+    })
+    const vista = await montar()
+
+    await botonDe(vista, 'Muzzarella').trigger('click')
+
+    expect(botonCon(vista, 'Abrir').attributes('disabled')).toBeDefined()
+    expect(vista.text()).toContain('primero guardá, cobrá o vaciá')
+  })
+
+  it('cancelar pide confirmación, lo cancela y lo saca de la pantalla si estaba abierto', async () => {
+    const fetch = simularApi({
+      'GET /api/caja': respuesta(200, CAJA),
+      'GET /api/pedidos': [respuesta(200, [PEDIDO]), respuesta(200, [])],
+      'POST /api/pedidos/5/cancelar': respuesta(200, { ...PEDIDO, pendiente: false }),
+      'POST /api/ventas/cotizar': () => respuesta(200, cotizacion(16000)),
+    })
+    const vista = await montar()
+    await botonCon(vista, 'Abrir').trigger('click')
+
+    await botonCon(vista, 'Cancelar').trigger('click')
+    expect(llamadasA(fetch, 'POST /api/pedidos/5/cancelar')).toEqual([])
+    await botonCon(vista, 'Cancelar el pedido').trigger('click')
+    await flushPromises()
+
+    expect(llamadasA(fetch, 'POST /api/pedidos/5/cancelar')).toHaveLength(1)
+    expect(usePedido().pedidoGuardado).toBeNull()
+    expect(vista.find('.por-cobrar').exists()).toBe(false)
+  })
+})
+
+describe('VistaVender: corregir una venta', () => {
+  it('pone en pantalla la venta que se está corrigiendo y lo recuerda', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    simularApi({
+      'GET /api/caja': respuesta(200, CAJA),
+      'POST /api/ventas/cotizar': () => respuesta(200, cotizacion(16500)),
+    })
+    usePedido().ventaACorregir = {
+      id: 9,
+      creada_en: '2026-12-26T23:35:00Z', // 20:35 en Argentina
+      medio_de_precios: 'transferencia',
+      total: 17000,
+      descuento: 0,
+      cliente: 'Juan',
+      nota: null,
+      items: [
+        {
+          id: 1,
+          tipo: 'producto',
+          producto_id: 1,
+          segundo_producto_id: null,
+          nombre: 'Muzzarella',
+          forma: 'piedra',
+          cantidad: 2,
+          precio_unitario: 8500,
+          subtotal: 17000,
+        },
+      ],
+    } as never
+    const vista = await montar()
+
+    const pedido = usePedido()
+    expect(pedido.ventaACorregir).toBeNull()
+    expect(pedido.medio).toBe('transferencia')
+    expect(pedido.unidadesDe(1, 'piedra')).toBe(2)
+    expect(vista.text()).toContain(
+      `Corrigiendo la venta de las 20:35 (${formatearPrecio(17000)}): ya quedó anulada.`,
+    )
+  })
+})
+
+describe('VistaVender: las promos', () => {
+  function promo(id: number, nombre: string, componentes: unknown[], cambios = {}) {
+    return {
+      id,
+      nombre,
+      descripcion: `Lo que lleva la ${nombre}`,
+      precio_efectivo: 19500,
+      precio_transferencia: 20500,
+      activo: true,
+      componentes,
+      ...cambios,
+    }
+  }
+  const MUZZA = { producto_id: 1, categoria: null, cantidad: 1 }
+  const PROMOS = [
+    promo(7, 'Promo 7', [MUZZA, { producto_id: null, categoria: 'empanada_comun', cantidad: 2 }]),
+    promo(3, 'Promo 3', [MUZZA, { producto_id: 4, categoria: null, cantidad: 1 }]), // Vieja: desactivada
+    promo(5, 'Promo 5', [MUZZA], { activo: false }),
+    promo(9, 'Docena', [{ producto_id: null, categoria: 'empanada_comun', cantidad: 12 }], {
+      precio_transferencia: null,
+    }),
+  ]
+
+  async function conPromos() {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const fetch = simularApi({
+      'GET /api/caja': respuesta(200, CAJA),
+      'GET /api/promos': respuesta(200, PROMOS),
+      'POST /api/ventas/cotizar': () => respuesta(200, cotizacion(19500)),
+    })
+    return { vista: await montar(), fetch }
+  }
+
+  // Ordenadas por nombre, como en la carta: la Docena primero.
+  const tarjetas = (vista: Vista) => vista.findAll('button.promo')
+  const tarjeta = (vista: Vista, nombre: string) =>
+    tarjetas(vista).find((t) => t.get('.producto__nombre').text() === nombre)!
+
+  it('muestra las activas que se pueden armar, con lo que llevan y su precio', async () => {
+    const { vista } = await conPromos()
+
+    expect(tarjetas(vista).map((t) => t.get('.producto__nombre').text())).toEqual([
+      'Docena',
+      'Promo 7',
+    ])
+    expect(tarjeta(vista, 'Promo 7').text()).toContain('Lo que lleva la Promo 7')
+    expect(tarjeta(vista, 'Promo 7').text()).toContain(formatearPrecio(19500))
+  })
+
+  it('con otro medio, el precio cambia (y la docena dice que es solo en efectivo)', async () => {
+    const { vista } = await conPromos()
+
+    await vista
+      .findAll('[role=radio]')
+      .find((b) => b.text() === 'Transferencia')!
+      .trigger('click')
+
+    expect(tarjeta(vista, 'Promo 7').text()).toContain(formatearPrecio(20500))
+    expect(tarjeta(vista, 'Docena').text()).toContain('Solo en efectivo')
+  })
+
+  it('el buscador también filtra las promos', async () => {
+    const { vista } = await conPromos()
+
+    await vista.get('input[type=search]').setValue('docena')
+
+    expect(tarjetas(vista).map((t) => t.get('.producto__nombre').text())).toEqual(['Docena'])
+  })
+
+  it('al tocar una se elige y suma lo que lleva al pedido', async () => {
+    const { vista, fetch } = await conPromos()
+
+    await tarjeta(vista, 'Promo 7').trigger('click')
+    const ventana = vista.get('dialog')
+    await ventana.get('input[value=molde]').setValue(true)
+    await ventana.get('button[aria-label="Sumar Carne"]').trigger('click')
+    await ventana.get('button[aria-label="Sumar Carne"]').trigger('click')
+    await ventana.get('form').trigger('submit')
+    vi.advanceTimersByTime(300)
+    await flushPromises()
+
+    expect(vista.find('dialog').exists()).toBe(false)
+    expect(llamadasA(fetch, 'POST /api/ventas/cotizar').at(-1).items).toEqual([
+      { tipo: 'producto', producto_id: 1, cantidad: 1, forma: 'molde' },
+      { tipo: 'producto', producto_id: 2, cantidad: 2 },
+    ])
   })
 })

@@ -26,6 +26,7 @@ def resumen_por_producto() -> Response:
                 producto_id=linea.producto_id,
                 nombre=linea.nombre,
                 categoria=linea.categoria,
+                forma=linea.forma,
                 unidades=linea.unidades,
                 importe=linea.importe,
             ).model_dump(mode="json")

@@ -7,12 +7,12 @@ from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.orm import selectinload
 
 from amorfi.extensiones import db
-from amorfi.modelos import ItemDeVenta, TipoDeItem, Venta
+from amorfi.modelos import FormaDePizza, ItemDeVenta, TipoDeItem, Venta
 
 
 @dataclass(frozen=True)
 class ItemsVendidos:
-    """Ítems iguales sumados: mismo tipo, mismos productos y mismo nombre."""
+    """Ítems iguales sumados: mismo tipo, mismos productos, mismo nombre y misma forma."""
 
     tipo: TipoDeItem
     producto_id: int | None
@@ -20,6 +20,7 @@ class ItemsVendidos:
     nombre: str
     cantidad: int
     importe: int
+    forma: FormaDePizza | None = None  # en las pizzas (vacía en las ventas de antes)
 
 
 @dataclass(frozen=True)
@@ -27,6 +28,7 @@ class TotalesDeVentas:
     cantidad: int
     efectivo: int  # lo cobrado en efectivo
     transferencia: int  # lo cobrado por transferencia
+    credito: int = 0  # lo cobrado con crédito (entra a Mercado Pago)
 
 
 def buscar_por_id(id_venta: int) -> Venta | None:
@@ -50,13 +52,14 @@ def totales_por_caja(ids_de_cajas: set[int]) -> dict[int, TotalesDeVentas]:
             func.count(Venta.id),
             func.sum(Venta.pagado_efectivo),
             func.sum(Venta.pagado_transferencia),
+            func.sum(Venta.pagado_credito),
         )
         .where(Venta.caja_id.in_(ids_de_cajas), Venta.anulada_en.is_(None))
         .group_by(Venta.caja_id)
     )
     return {
-        caja_id: TotalesDeVentas(int(cantidad), int(efectivo), int(transferencia))
-        for caja_id, cantidad, efectivo, transferencia in db.session.execute(consulta)
+        caja_id: TotalesDeVentas(int(cantidad), int(efectivo), int(transferencia), int(credito))
+        for caja_id, cantidad, efectivo, transferencia, credito in db.session.execute(consulta)
     }
 
 
@@ -68,7 +71,7 @@ def listar(
     salteo: int,
     limite: int,
 ) -> tuple[list[Venta], int]:
-    """Una página de ventas, de la más nueva a la más vieja, y cuántas hay en total.
+    """Una página de ventas, en orden de llegada (la más vieja primero), y cuántas hay.
 
     desde incluido, hasta excluido. Trae los ítems y las promos de todas juntas (sin una
     consulta por venta).
@@ -87,7 +90,7 @@ def listar(
     consulta = (
         select(Venta)
         .where(*condiciones)
-        .order_by(Venta.creada_en.desc(), Venta.id.desc())
+        .order_by(Venta.creada_en, Venta.id)
         .offset(salteo)
         .limit(limite)
         .options(selectinload(Venta.items), selectinload(Venta.promos_aplicadas))
@@ -109,6 +112,7 @@ def items_vendidos(desde: datetime | None, hasta: datetime | None) -> list[Items
         ItemDeVenta.producto_id,
         ItemDeVenta.segundo_producto_id,
         ItemDeVenta.nombre,
+        ItemDeVenta.forma,
     )
     consulta = (
         select(*columnas, func.sum(ItemDeVenta.cantidad), func.sum(ItemDeVenta.subtotal))
@@ -117,6 +121,8 @@ def items_vendidos(desde: datetime | None, hasta: datetime | None) -> list[Items
         .group_by(*columnas)
     )
     return [
-        ItemsVendidos(tipo, producto_id, segundo_id, nombre, int(cantidad), int(importe))
-        for tipo, producto_id, segundo_id, nombre, cantidad, importe in db.session.execute(consulta)
+        ItemsVendidos(tipo, producto_id, segundo_id, nombre, int(cantidad), int(importe), forma)
+        for tipo, producto_id, segundo_id, nombre, forma, cantidad, importe in db.session.execute(
+            consulta
+        )
     ]
