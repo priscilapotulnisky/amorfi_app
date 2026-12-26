@@ -8,7 +8,7 @@ import { defineStore } from 'pinia'
 import type { MedioDePago } from '@/servicios/caja'
 import type { Producto } from '@/servicios/catalogo'
 import type { FormaDePizza, ItemPedido } from '@/servicios/ventas'
-import { textoDeForma } from '@/utilidades/carta'
+import { nombreConForma } from '@/utilidades/carta'
 import { leerMonto } from '@/utilidades/productos'
 
 /**
@@ -30,7 +30,7 @@ export function nombreDeLinea(linea: LineaDelPedido): string {
     linea.tipo === 'producto'
       ? linea.producto.nombre
       : `Miti miti: ${linea.primera.nombre} / ${linea.segunda.nombre}`
-  return linea.forma ? `${nombre} · ${textoDeForma(linea.forma)}` : nombre
+  return nombreConForma(nombre, linea.forma)
 }
 
 /** El precio de un producto según cómo se cobra. */

@@ -8,9 +8,31 @@ import VistaResumen from '@/vistas/VistaResumen.vue'
 import { errorDeApi, llamada, respuesta, simularFetch } from './ayudantes'
 
 const LINEAS = [
-  { producto_id: 2, nombre: 'Carne', categoria: 'empanada_comun', unidades: 30, importe: 66000 },
-  { producto_id: 1, nombre: 'Muzzarella', categoria: 'pizza', unidades: 3.5, importe: 28000 },
-  { producto_id: null, nombre: 'Baño', categoria: null, unidades: 2, importe: 1000 },
+  {
+    producto_id: 2,
+    nombre: 'Carne',
+    categoria: 'empanada_comun',
+    forma: null,
+    unidades: 30,
+    importe: 66000,
+  },
+  {
+    producto_id: 1,
+    nombre: 'Muzzarella',
+    categoria: 'pizza',
+    forma: 'piedra',
+    unidades: 3.5,
+    importe: 28000,
+  },
+  {
+    producto_id: 1,
+    nombre: 'Muzzarella',
+    categoria: 'pizza',
+    forma: 'molde',
+    unidades: 1,
+    importe: 8000,
+  },
+  { producto_id: null, nombre: 'Baño', categoria: null, forma: null, unidades: 2, importe: 1000 },
 ]
 
 enableAutoUnmount(afterEach)
@@ -48,11 +70,12 @@ describe('VistaResumen', () => {
     )
     expect(filas(vista)).toEqual([
       ['Carne', '30', formatearPrecio(66000)],
-      ['Muzzarella', '3,5', formatearPrecio(28000)],
+      ['Muzzarella · Piedra', '3,5', formatearPrecio(28000)],
+      ['Muzzarella · Molde', '1', formatearPrecio(8000)],
       ['Baño ítem libre', '2', formatearPrecio(1000)],
     ])
-    expect(vista.get('tfoot').text()).toContain(formatearPrecio(95000))
-    expect(vista.get('tfoot').text()).toContain('35,5')
+    expect(vista.get('tfoot').text()).toContain(formatearPrecio(103000))
+    expect(vista.get('tfoot').text()).toContain('36,5')
   })
 
   it('el filtro de categoría muestra solo esa (y sus totales)', async () => {
@@ -60,8 +83,8 @@ describe('VistaResumen', () => {
     const vista = await montar()
 
     await vista.get('select').setValue('pizza')
-    expect(filas(vista).map((f) => f[0])).toEqual(['Muzzarella'])
-    expect(vista.get('tfoot').text()).toContain(formatearPrecio(28000))
+    expect(filas(vista).map((f) => f[0])).toEqual(['Muzzarella · Piedra', 'Muzzarella · Molde'])
+    expect(vista.get('tfoot').text()).toContain(formatearPrecio(36000))
 
     await vista.get('select').setValue('libres')
     expect(filas(vista).map((f) => f[0])).toEqual(['Baño ítem libre'])
@@ -100,6 +123,6 @@ describe('VistaResumen', () => {
       .trigger('click')
     await flushPromises()
 
-    expect(filas(vista)).toHaveLength(3)
+    expect(filas(vista)).toHaveLength(4)
   })
 })

@@ -30,7 +30,7 @@ const VENTA: Venta = {
       tipo: 'producto',
       producto_id: 1,
       segundo_producto_id: null,
-      forma: null,
+      forma: 'piedra',
       nombre: 'Muzzarella',
       cantidad: 2,
       precio_unitario: 8000,
@@ -41,7 +41,7 @@ const VENTA: Venta = {
       tipo: 'producto',
       producto_id: 2,
       segundo_producto_id: null,
-      forma: null,
+      forma: 'molde',
       nombre: 'Especial',
       cantidad: 1,
       precio_unitario: 9000,
@@ -71,6 +71,8 @@ describe('VentanaDetalleDeVenta', () => {
     const texto = vista.text()
 
     expect(vista.findAll('tbody tr')).toHaveLength(2)
+    expect(texto).toContain('Muzzarella · Piedra')
+    expect(texto).toContain('Especial · Molde')
     expect(texto).toContain(`${formatearPrecio(8000)} c/u`)
     expect(texto).toContain('Promo 1')
     expect(texto).toContain(`− ${formatearPrecio(500)}`)

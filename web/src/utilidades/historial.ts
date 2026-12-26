@@ -1,6 +1,8 @@
 /* Reglas de la pantalla de historial (puras: sin API ni pantalla, se prueban solas). */
 import type { Venta } from '@/servicios/ventas'
 
+import { nombreConForma } from './carta'
+
 // en-CA escribe las fechas como "AAAA-MM-DD", el formato que usan la API y <input type="date">.
 const DIA_EN_ARGENTINA = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Argentina/Buenos_Aires',
@@ -17,11 +19,12 @@ export function hoyEnArgentina(ahora: Date = new Date()): string {
 /** Cuántos ítems se nombran como mucho en el resumen de una venta. */
 const ITEMS_EN_EL_RESUMEN = 3
 
-/** Lo vendido en una línea, ej.: "2 Muzzarella, 6 Carne, Baño y 2 más". */
+/** Lo vendido en una línea, ej.: "2 Muzzarella · Piedra, 6 Carne, Baño y 2 más". */
 export function resumirItems(venta: Venta): string {
-  const nombres = venta.items.map((item) =>
-    item.cantidad > 1 ? `${item.cantidad} ${item.nombre}` : item.nombre,
-  )
+  const nombres = venta.items.map((item) => {
+    const nombre = nombreConForma(item.nombre, item.forma)
+    return item.cantidad > 1 ? `${item.cantidad} ${nombre}` : nombre
+  })
   const mostrados = nombres.slice(0, ITEMS_EN_EL_RESUMEN).join(', ')
   const resto = nombres.length - ITEMS_EN_EL_RESUMEN
   return resto > 0 ? `${mostrados} y ${resto} más` : mostrados

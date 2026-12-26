@@ -35,6 +35,11 @@ export function textoDeForma(forma: FormaDePizza | null | undefined): string {
   return FORMAS.find((f) => f.forma === forma)?.texto ?? ''
 }
 
+/** El nombre con la forma, si la tiene: "Muzzarella · Piedra" (o solo "Muzzarella"). */
+export function nombreConForma(nombre: string, forma: FormaDePizza | null | undefined): string {
+  return forma ? `${nombre} · ${textoDeForma(forma)}` : nombre
+}
+
 export interface GrupoDeProductos {
   categoria: Categoria
   nombre: string

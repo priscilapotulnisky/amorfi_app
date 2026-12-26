@@ -11,6 +11,7 @@ import BaseBoton from '@/componentes/BaseBoton.vue'
 import BaseVentana from '@/componentes/BaseVentana.vue'
 import { ErrorDeApi } from '@/servicios/api'
 import { anularVenta, type Venta } from '@/servicios/ventas'
+import { nombreConForma } from '@/utilidades/carta'
 import { formatearFechaYHora, formatearPrecio } from '@/utilidades/formato'
 
 const props = defineProps<{ venta: Venta }>()
@@ -60,7 +61,7 @@ async function anular() {
           <tr v-for="item in venta.items" :key="item.id">
             <td class="detalle__cantidad">{{ item.cantidad }}×</td>
             <td>
-              {{ item.nombre }}
+              {{ nombreConForma(item.nombre, item.forma) }}
               <span v-if="item.cantidad > 1" class="detalle__unitario">
                 ({{ formatearPrecio(item.precio_unitario) }} c/u)
               </span>

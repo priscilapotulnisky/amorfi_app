@@ -2,7 +2,8 @@
 /*
   Resumen por producto (solo el administrador): cuánto se vendió de cada producto entre
   dos días, de más a menos, con las unidades y la plata. Sin las ventas anuladas.
-  El miti miti cuenta media pizza de cada gusto. Por defecto: lo que va del mes.
+  Las pizzas van separadas por forma (piedra o molde). El miti miti cuenta media pizza
+  de cada gusto. Por defecto: lo que va del mes.
 */
 import { computed, onMounted, ref, watch } from 'vue'
 
@@ -12,7 +13,7 @@ import BaseCampo from '@/componentes/BaseCampo.vue'
 import BaseSelector from '@/componentes/BaseSelector.vue'
 import { ErrorDeApi } from '@/servicios/api'
 import { resumenPorProducto, type LineaDeResumen } from '@/servicios/resumen'
-import { CATEGORIAS } from '@/utilidades/carta'
+import { CATEGORIAS, nombreConForma } from '@/utilidades/carta'
 import { formatearPrecio } from '@/utilidades/formato'
 import { formatearUnidades, hoyEnArgentina, primerDiaDelMes } from '@/utilidades/historial'
 
@@ -102,9 +103,12 @@ onMounted(cargar)
         </tr>
       </thead>
       <tbody>
-        <tr v-for="linea in visibles" :key="`${linea.producto_id ?? 'libre'}-${linea.nombre}`">
+        <tr
+          v-for="linea in visibles"
+          :key="`${linea.producto_id ?? 'libre'}-${linea.forma ?? ''}-${linea.nombre}`"
+        >
           <th scope="row">
-            {{ linea.nombre }}
+            {{ nombreConForma(linea.nombre, linea.forma) }}
             <span v-if="linea.categoria === null" class="tabla__libre">ítem libre</span>
           </th>
           <td class="tabla__numero">{{ formatearUnidades(linea.unidades) }}</td>

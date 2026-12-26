@@ -78,6 +78,9 @@ rutas → servicios → repositorios → modelos
 - Pizzas: precio en efectivo o por transferencia, según la carta.
 - Miti miti: solo pizzas, cualquier par. (mitad de una + mitad de otra) redondeado hacia arriba
   a múltiplo de $500. No entra en promos.
+- Cada pizza (y cada miti miti) se vende a la piedra o al molde: es obligatorio elegirlo y queda
+  guardado en la venta. Mismo precio de las dos formas; no cambia las promos. El resumen por
+  producto las separa.
 - Empanadas: comunes $2200, especiales $2500 (Carne braseada, Cheeseburger, Bondiola). Precios editables.
   Docena $25000: 12 comunes (gustos mezclados) y solo en efectivo; por transferencia se cobran sueltas.
 - Promos 1 a 8 de la carta: se detectan solas y se aplica la combinación más barata.
