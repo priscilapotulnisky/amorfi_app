@@ -102,6 +102,13 @@ rutas → servicios → repositorios → modelos
 - Venta: cliente y nota opcionales. Cada ítem guarda su nombre y el precio cobrado
   (si después cambia un precio, las ventas hechas no cambian).
 - Las ventas no se borran: se anulan (cualquier empleado), y queda quién y cuándo.
+  "Corregir" una venta = anularla y cargarla en Vender para cobrarla de nuevo con los cambios.
+- Pedidos por cobrar (ej.: por WhatsApp, sin saber cómo van a pagar): se guardan sin cobrar
+  y sin caja abierta, con cliente y nota opcionales. El stock se descuenta al guardarlos
+  (se reserva) y vuelve si se cancelan. Mientras están pendientes se editan (agregar o
+  sacar cosas). Los precios se calculan recién al cobrarlos: ahí se vuelven una venta de la
+  caja abierta, con el medio que elijan. No son de ninguna caja: al cerrarla se avisa si
+  quedan pendientes, pero se puede cerrar igual. Cualquier usuario los maneja.
 - Stock como movimientos (producción suma, venta resta, anulación devuelve); nunca se edita
   un número a mano. Solo llevan stock empanadas (comunes y especiales), fatay y postres:
   pizzas, "otro" e ítems libres no. Sin stock se puede vender igual (se arma en el momento):
@@ -109,7 +116,7 @@ rutas → servicios → repositorios → modelos
   La producción la carga cualquier usuario.
 - Los productos no se borran: se desactivan (para no romper el historial).
 - Caja: se abre al empezar la jornada con el efectivo y el saldo de Mercado Pago iniciales.
-  Sin caja abierta no se vende; nunca hay dos abiertas. Durante el día se cargan gastos
+  Sin caja abierta no se cobra (sí se guardan pedidos por cobrar); nunca hay dos abiertas. Durante el día se cargan gastos
   (descripción, monto, efectivo o transferencia); se anulan como las ventas, no se borran.
   Debería haber, en cada medio: inicial + ventas vigentes - gastos vigentes. Al cerrar se
   guarda una foto de esos números. Abrir, cargar gastos y cerrar: cualquier usuario.
@@ -123,7 +130,7 @@ Front: 8 Base y login · 9 Catálogo · 10 Ventas · 11 Stock y producción · 1
 
 13 Publicar
 
-**Estado:** Etapas 1 a 11 terminadas: la API está completa y el front tiene la base, el login, la carta
-(con la edición de productos, precios y promos), la pantalla de vender (abrir caja, armar el pedido
-con stock, miti miti e ítems libres, total con promos y cobro) y la de stock (ver y cargar producción).
-Sigue la etapa 12 (Front: Historial, caja y usuarios).
+**Estado:** Etapas 1 a 11 terminadas. La etapa 12 (Front: Historial, caja y usuarios) está hecha
+y se le están sumando correcciones pedidas con el uso: resumen del día en el inicio, vuelto,
+historial numerado en orden de llegada, pizzas a la piedra o al molde, pago con crédito, pedidos
+por cobrar y corregir ventas. Falta: elegir las promos a mano en Vender. Después sigue la etapa 13 (Publicar).

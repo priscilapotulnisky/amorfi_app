@@ -100,6 +100,7 @@ function simularApi(respuestas: Respuestas = {}) {
     'GET /api/productos': () => respuesta(200, PRODUCTOS),
     'GET /api/stock': () => respuesta(200, STOCK),
     'GET /api/pedidos': () => respuesta(200, []),
+    'GET /api/promos': () => respuesta(200, []),
     ...respuestas,
   }
   const simulado = vi.fn<typeof fetch>(async (direccion, opciones) => {
@@ -998,5 +999,94 @@ describe('VistaVender: corregir una venta', () => {
     expect(vista.text()).toContain(
       `Corrigiendo la venta de las 20:35 (${formatearPrecio(17000)}): ya quedó anulada.`,
     )
+  })
+})
+
+describe('VistaVender: las promos', () => {
+  function promo(id: number, nombre: string, componentes: unknown[], cambios = {}) {
+    return {
+      id,
+      nombre,
+      descripcion: `Lo que lleva la ${nombre}`,
+      precio_efectivo: 19500,
+      precio_transferencia: 20500,
+      activo: true,
+      componentes,
+      ...cambios,
+    }
+  }
+  const MUZZA = { producto_id: 1, categoria: null, cantidad: 1 }
+  const PROMOS = [
+    promo(7, 'Promo 7', [MUZZA, { producto_id: null, categoria: 'empanada_comun', cantidad: 2 }]),
+    promo(3, 'Promo 3', [MUZZA, { producto_id: 4, categoria: null, cantidad: 1 }]), // Vieja: desactivada
+    promo(5, 'Promo 5', [MUZZA], { activo: false }),
+    promo(9, 'Docena', [{ producto_id: null, categoria: 'empanada_comun', cantidad: 12 }], {
+      precio_transferencia: null,
+    }),
+  ]
+
+  async function conPromos() {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const fetch = simularApi({
+      'GET /api/caja': respuesta(200, CAJA),
+      'GET /api/promos': respuesta(200, PROMOS),
+      'POST /api/ventas/cotizar': () => respuesta(200, cotizacion(19500)),
+    })
+    return { vista: await montar(), fetch }
+  }
+
+  // Ordenadas por nombre, como en la carta: la Docena primero.
+  const tarjetas = (vista: Vista) => vista.findAll('button.promo')
+  const tarjeta = (vista: Vista, nombre: string) =>
+    tarjetas(vista).find((t) => t.get('.producto__nombre').text() === nombre)!
+
+  it('muestra las activas que se pueden armar, con lo que llevan y su precio', async () => {
+    const { vista } = await conPromos()
+
+    expect(tarjetas(vista).map((t) => t.get('.producto__nombre').text())).toEqual([
+      'Docena',
+      'Promo 7',
+    ])
+    expect(tarjeta(vista, 'Promo 7').text()).toContain('Lo que lleva la Promo 7')
+    expect(tarjeta(vista, 'Promo 7').text()).toContain(formatearPrecio(19500))
+  })
+
+  it('con otro medio, el precio cambia (y la docena dice que es solo en efectivo)', async () => {
+    const { vista } = await conPromos()
+
+    await vista
+      .findAll('[role=radio]')
+      .find((b) => b.text() === 'Transferencia')!
+      .trigger('click')
+
+    expect(tarjeta(vista, 'Promo 7').text()).toContain(formatearPrecio(20500))
+    expect(tarjeta(vista, 'Docena').text()).toContain('Solo en efectivo')
+  })
+
+  it('el buscador también filtra las promos', async () => {
+    const { vista } = await conPromos()
+
+    await vista.get('input[type=search]').setValue('docena')
+
+    expect(tarjetas(vista).map((t) => t.get('.producto__nombre').text())).toEqual(['Docena'])
+  })
+
+  it('al tocar una se elige y suma lo que lleva al pedido', async () => {
+    const { vista, fetch } = await conPromos()
+
+    await tarjeta(vista, 'Promo 7').trigger('click')
+    const ventana = vista.get('dialog')
+    await ventana.get('input[value=molde]').setValue(true)
+    await ventana.get('button[aria-label="Sumar Carne"]').trigger('click')
+    await ventana.get('button[aria-label="Sumar Carne"]').trigger('click')
+    await ventana.get('form').trigger('submit')
+    vi.advanceTimersByTime(300)
+    await flushPromises()
+
+    expect(vista.find('dialog').exists()).toBe(false)
+    expect(llamadasA(fetch, 'POST /api/ventas/cotizar').at(-1).items).toEqual([
+      { tipo: 'producto', producto_id: 1, cantidad: 1, forma: 'molde' },
+      { tipo: 'producto', producto_id: 2, cantidad: 2 },
+    ])
   })
 })

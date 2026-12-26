@@ -4,7 +4,9 @@
  * Los que llevan stock muestran cuántos quedan (descontando lo que ya está en el pedido).
  * Si no queda, se puede vender igual (se arma en el momento): solo se avisa.
  * Las pizzas tienen dos botones, Piedra y Molde: un clic la suma con esa forma.
- * Arriba, los botones para sumar un miti miti o un ítem libre.
+ * Arriba, los botones para sumar un miti miti o un ítem libre, y las promos: al tocar una,
+ * se elige la forma de cada pizza y los gustos de las empanadas (ver VentanaPromo). Las
+ * que llevan un producto que no está en la carta no se ofrecen.
  */
 import { computed, ref } from 'vue'
 
@@ -12,24 +14,42 @@ import BaseBoton from '@/componentes/BaseBoton.vue'
 import BaseCampo from '@/componentes/BaseCampo.vue'
 import VentanaItemLibre from '@/componentes/VentanaItemLibre.vue'
 import VentanaMitiMiti from '@/componentes/VentanaMitiMiti.vue'
+import VentanaPromo from '@/componentes/VentanaPromo.vue'
 import { precioSegunMedio, usePedido } from '@/almacenes/pedido'
-import type { Producto } from '@/servicios/catalogo'
-import { agruparProductos, FORMAS } from '@/utilidades/carta'
+import type { Producto, Promo } from '@/servicios/catalogo'
+import { agruparProductos, filtrarPromos, FORMAS } from '@/utilidades/carta'
+import { precioDePromo, promoParaElegir, type PromoParaElegir } from '@/utilidades/elegirPromo'
 import { formatearPrecio } from '@/utilidades/formato'
 
-const props = defineProps<{
-  productos: Producto[]
-  stock: Map<number, number> // solo los productos que llevan stock
-}>()
+const props = withDefaults(
+  defineProps<{
+    productos: Producto[] // solo los activos
+    stock: Map<number, number> // solo los productos que llevan stock
+    promos?: Promo[]
+  }>(),
+  { promos: () => [] },
+)
 
 const pedido = usePedido()
 const busqueda = ref('')
 // La ventana abierta (o null si no hay ninguna).
 const ventana = ref<'miti_miti' | 'libre' | null>(null)
+// La promo que se está eligiendo (con su ventana abierta).
+const promoElegida = ref<PromoParaElegir | null>(null)
 
 const pizzas = computed(() => props.productos.filter((p) => p.categoria === 'pizza'))
 
 const grupos = computed(() => agruparProductos(props.productos, busqueda.value))
+
+/** Las promos activas que se pueden armar con la carta, filtradas por la búsqueda. */
+const promos = computed(() =>
+  filtrarPromos(
+    props.promos.filter((p) => p.activo),
+    busqueda.value,
+  )
+    .map((promo) => promoParaElegir(promo, props.productos))
+    .filter((armada) => armada !== null),
+)
 
 /** Cuántos quedan para vender, o null si el producto no lleva stock. */
 function quedan(producto: Producto): number | null {
@@ -53,7 +73,30 @@ function quedan(producto: Producto): number | null {
 
     <BaseCampo v-model="busqueda" etiqueta="Buscar producto" tipo="search" />
 
-    <p v-if="!grupos.length" class="elegir__vacio">
+    <section v-if="promos.length" class="elegir__grupo">
+      <h2 class="elegir__subtitulo">Promos</h2>
+      <div class="elegir__botones">
+        <button
+          v-for="armada in promos"
+          :key="armada.promo.id"
+          type="button"
+          class="producto promo"
+          @click="promoElegida = armada"
+        >
+          <span class="producto__nombre">{{ armada.promo.nombre }}</span>
+          <span class="promo__lleva">{{ armada.promo.descripcion }}</span>
+          <span class="producto__datos">
+            {{
+              precioDePromo(armada.promo, pedido.medio) === null
+                ? 'Solo en efectivo'
+                : formatearPrecio(precioDePromo(armada.promo, pedido.medio)!)
+            }}
+          </span>
+        </button>
+      </div>
+    </section>
+
+    <p v-if="!grupos.length && !promos.length" class="elegir__vacio">
       No hay nada que coincida con “{{ busqueda }}”.
     </p>
 
@@ -104,6 +147,7 @@ function quedan(producto: Producto): number | null {
 
     <VentanaMitiMiti v-if="ventana === 'miti_miti'" :pizzas="pizzas" @cerrar="ventana = null" />
     <VentanaItemLibre v-if="ventana === 'libre'" @cerrar="ventana = null" />
+    <VentanaPromo v-if="promoElegida" :armada="promoElegida" @cerrar="promoElegida = null" />
   </div>
 </template>
 
@@ -118,6 +162,12 @@ function quedan(producto: Producto): number | null {
   display: flex;
   flex-wrap: wrap;
   gap: var(--espacio-2);
+}
+
+.promo__lleva {
+  color: var(--texto-suave);
+  font-size: var(--tamano-chico);
+  text-align: left;
 }
 
 .elegir__vacio {

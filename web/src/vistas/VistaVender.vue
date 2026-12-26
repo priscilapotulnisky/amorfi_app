@@ -18,7 +18,7 @@ import PedidosPorCobrar from '@/componentes/PedidosPorCobrar.vue'
 import { usePedido } from '@/almacenes/pedido'
 import { ErrorDeApi } from '@/servicios/api'
 import { consultarCajaAbierta, type Caja } from '@/servicios/caja'
-import { listarProductos, type Producto } from '@/servicios/catalogo'
+import { listarProductos, listarPromos, type Producto, type Promo } from '@/servicios/catalogo'
 import { consultarStock, type StockDeProducto } from '@/servicios/stock'
 import { listarPedidosPendientes, type Pedido } from '@/servicios/pedidos'
 import type { Venta } from '@/servicios/ventas'
@@ -28,6 +28,7 @@ const caja = ref<Caja | null>(null)
 const productos = ref<Producto[]>([])
 const stockActual = ref<StockDeProducto[]>([])
 const pendientes = ref<Pedido[]>([])
+const promos = ref<Promo[]>([])
 const cargando = ref(true)
 const error = ref('')
 // La última venta registrada, para avisar que salió bien (hasta la siguiente).
@@ -47,10 +48,11 @@ const corrigiendo = ref<Venta | null>(null)
 const activos = computed(() => productos.value.filter((p) => p.activo))
 const stock = computed(() => new Map(stockActual.value.map((s) => [s.producto_id, s.cantidad])))
 
-/** Los productos, el stock y los pedidos por cobrar (se piden juntos). */
+/** Los productos, las promos, el stock y los pedidos por cobrar (se piden juntos). */
 async function cargarProductos() {
-  ;[productos.value, stockActual.value, pendientes.value] = await Promise.all([
+  ;[productos.value, promos.value, stockActual.value, pendientes.value] = await Promise.all([
     listarProductos(),
+    listarPromos(),
     consultarStock(),
     listarPedidosPendientes(),
   ])
@@ -179,7 +181,7 @@ onMounted(cargar)
         @cancelado="alCancelarUnPedido"
       />
       <div class="vender__columnas">
-        <ElegirProductos :productos="activos" :stock="stock" />
+        <ElegirProductos :productos="activos" :stock="stock" :promos="promos" />
         <PedidoActual
           class="vender__pedido"
           :stock="stock"
