@@ -8,7 +8,7 @@ from ayudantes import CONTRASENA, entrar_como, enviar
 from flask.testing import FlaskClient
 
 from amorfi.extensiones import db
-from amorfi.modelos import Categoria, MedioDePago, Rol, Venta
+from amorfi.modelos import Categoria, FormaDePizza, MedioDePago, Rol, Venta
 from amorfi.servicios.caja import abrir_caja, cargar_gasto, cerrar_caja
 from amorfi.servicios.historial import FiltrosDeVentas, listar_cajas, listar_ventas
 from amorfi.servicios.productos import DatosDeProducto, crear_producto
@@ -27,7 +27,7 @@ def ids(bd: None) -> dict[str, int]:
 
 def vender(ids: dict[str, int], cantidad: int = 1, el: datetime | None = None) -> Venta:
     """Vende muzzarellas en efectivo; con "el", le pone esa fecha y hora a la venta."""
-    items = [ItemDeProducto(ids["muzza"], cantidad)]
+    items = [ItemDeProducto(ids["muzza"], cantidad, forma=FormaDePizza.PIEDRA)]
     venta = registrar_venta(
         DatosDeVenta(MedioDePago.EFECTIVO, items, 8000 * cantidad, 0), ids["usuario"]
     )

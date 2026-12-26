@@ -1,5 +1,6 @@
 /* Reglas de la pantalla de la carta (puras: sin API ni pantalla, se prueban solas). */
 import type { Categoria, Producto, Promo } from '@/servicios/catalogo'
+import type { FormaDePizza } from '@/servicios/ventas'
 
 import { paraBuscar } from './formato'
 
@@ -22,6 +23,17 @@ export const CATEGORIAS_CON_PRECIO_COMUN: Categoria[] = [
   'empanada_especial',
   'postre',
 ]
+
+/** Las formas de una pizza, en el orden en que se muestran, con su texto. */
+export const FORMAS: { forma: FormaDePizza; texto: string }[] = [
+  { forma: 'piedra', texto: 'Piedra' },
+  { forma: 'molde', texto: 'Molde' },
+]
+
+/** "Piedra" o "Molde" (vacío si no tiene: lo que no es pizza o una venta de antes). */
+export function textoDeForma(forma: FormaDePizza | null | undefined): string {
+  return FORMAS.find((f) => f.forma === forma)?.texto ?? ''
+}
 
 export interface GrupoDeProductos {
   categoria: Categoria

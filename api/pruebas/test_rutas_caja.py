@@ -44,7 +44,7 @@ def vender_muzza(cliente: FlaskClient, muzza: int) -> TestResponse:
         "/api/ventas",
         {
             "medio_de_precios": "transferencia",
-            "items": [{"tipo": "producto", "producto_id": muzza}],
+            "items": [{"tipo": "producto", "producto_id": muzza, "forma": "piedra"}],
             "pagado_efectivo": 4000,
             "pagado_transferencia": 4500,
         },

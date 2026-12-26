@@ -5,7 +5,7 @@ from ayudantes import CONTRASENA, entrar_como, enviar
 from flask.testing import FlaskClient
 
 from amorfi.extensiones import db
-from amorfi.modelos import Categoria, MedioDePago, Rol, Venta
+from amorfi.modelos import Categoria, FormaDePizza, MedioDePago, Rol, Venta
 from amorfi.servicios.caja import abrir_caja, cerrar_caja, consultar_caja
 from amorfi.servicios.productos import DatosDeProducto, crear_producto
 from amorfi.servicios.stock import ItemDeProduccion, cargar_produccion, consultar_stock
@@ -33,7 +33,10 @@ def ids(bd: None) -> dict[str, int]:
 def vender(ids: dict[str, int], efectivo: int = 8000, transferencia: int = 0) -> Venta:
     """Una muzzarella con precios de efectivo, pagada como se indique."""
     datos = DatosDeVenta(
-        MedioDePago.EFECTIVO, [ItemDeProducto(ids["muzza"])], efectivo, transferencia
+        MedioDePago.EFECTIVO,
+        [ItemDeProducto(ids["muzza"], forma=FormaDePizza.PIEDRA)],
+        efectivo,
+        transferencia,
     )
     return registrar_venta(datos, ids["usuario"])
 
@@ -123,7 +126,7 @@ def test_la_ruta_avisa_que_no_hay_caja(cliente: FlaskClient, ids: dict[str, int]
         "/api/ventas",
         {
             "medio_de_precios": "efectivo",
-            "items": [{"tipo": "producto", "producto_id": ids["muzza"]}],
+            "items": [{"tipo": "producto", "producto_id": ids["muzza"], "forma": "piedra"}],
             "pagado_efectivo": 8000,
             "pagado_transferencia": 0,
         },

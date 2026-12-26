@@ -48,12 +48,26 @@ describe('VentanaMitiMiti', () => {
 
     await primera!.setValue('1')
     await segunda!.setValue('3')
+    await vista.get('input[value=molde]').setValue(true)
     await vista.get('form').trigger('submit')
 
     expect(usePedido().itemsParaLaApi).toEqual([
-      { tipo: 'miti_miti', producto_id: 1, segundo_producto_id: 3, cantidad: 1 },
+      { tipo: 'miti_miti', producto_id: 1, segundo_producto_id: 3, cantidad: 1, forma: 'molde' },
     ])
     expect(vista.emitted('cerrar')).toHaveLength(1)
+  })
+
+  it('pide elegir si es a la piedra o al molde', async () => {
+    const vista = montar()
+    const [primera, segunda] = vista.findAll('select')
+    await primera!.setValue('1')
+    await segunda!.setValue('3')
+
+    await vista.get('form').trigger('submit')
+
+    expect(vista.text()).toContain('Elegí si es a la piedra o al molde.')
+    expect(usePedido().vacio).toBe(true)
+    expect(vista.emitted('cerrar')).toBeUndefined()
   })
 
   it('pide las dos pizzas, y distintas', async () => {

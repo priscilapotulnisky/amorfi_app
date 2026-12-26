@@ -7,26 +7,30 @@ import { defineStore } from 'pinia'
 
 import type { MedioDePago } from '@/servicios/caja'
 import type { Producto } from '@/servicios/catalogo'
-import type { ItemPedido } from '@/servicios/ventas'
+import type { FormaDePizza, ItemPedido } from '@/servicios/ventas'
+import { textoDeForma } from '@/utilidades/carta'
 import { leerMonto } from '@/utilidades/productos'
 
 /**
  * Una línea del pedido: un producto, un miti miti (mitad de una pizza y mitad de otra)
  * o un ítem libre (nombre y precio escritos a mano). "clave" la identifica: sumar lo
  * mismo otra vez aumenta la cantidad de esa línea en vez de repetirla.
+ * Las pizzas llevan su forma (piedra o molde): la misma pizza de cada forma son dos líneas.
  */
 export type LineaDelPedido = { clave: string; cantidad: number } & (
-  | { tipo: 'producto'; producto: Producto }
-  | { tipo: 'miti_miti'; primera: Producto; segunda: Producto }
+  | { tipo: 'producto'; producto: Producto; forma: FormaDePizza | null }
+  | { tipo: 'miti_miti'; primera: Producto; segunda: Producto; forma: FormaDePizza }
   | { tipo: 'libre'; nombre: string; precio: number }
 )
 
-/** Lo que se muestra de una línea. */
+/** Lo que se muestra de una línea (con la forma, si es una pizza: "Muzzarella · Piedra"). */
 export function nombreDeLinea(linea: LineaDelPedido): string {
-  if (linea.tipo === 'producto') return linea.producto.nombre
-  if (linea.tipo === 'miti_miti')
-    return `Miti miti: ${linea.primera.nombre} / ${linea.segunda.nombre}`
-  return linea.nombre
+  if (linea.tipo === 'libre') return linea.nombre
+  const nombre =
+    linea.tipo === 'producto'
+      ? linea.producto.nombre
+      : `Miti miti: ${linea.primera.nombre} / ${linea.segunda.nombre}`
+  return linea.forma ? `${nombre} · ${textoDeForma(linea.forma)}` : nombre
 }
 
 /** El precio de un producto según cómo se cobra. */
@@ -54,22 +58,36 @@ export const usePedido = defineStore('pedido', () => {
     lineas.value.map((linea): ItemPedido => {
       const { cantidad } = linea
       if (linea.tipo === 'producto')
-        return { tipo: 'producto', producto_id: linea.producto.id, cantidad }
+        return {
+          tipo: 'producto',
+          producto_id: linea.producto.id,
+          cantidad,
+          ...(linea.forma && { forma: linea.forma }),
+        }
       if (linea.tipo === 'miti_miti')
         return {
           tipo: 'miti_miti',
           producto_id: linea.primera.id,
           segundo_producto_id: linea.segunda.id,
           cantidad,
+          forma: linea.forma,
         }
       return { tipo: 'libre', nombre: linea.nombre, precio: linea.precio, cantidad }
     }),
   )
 
-  /** Cuántas unidades de ese producto hay en el pedido (para el stock; sin miti miti). */
-  function unidadesDe(productoId: number): number {
-    const linea = lineas.value.find((l) => l.tipo === 'producto' && l.producto.id === productoId)
-    return linea?.cantidad ?? 0
+  /**
+   * Cuántas unidades de ese producto hay en el pedido (sin miti miti). Con forma, solo
+   * las de esa forma; sin ella, todas.
+   */
+  function unidadesDe(productoId: number, forma?: FormaDePizza): number {
+    return lineas.value.reduce(
+      (total, l) =>
+        l.tipo === 'producto' && l.producto.id === productoId && (!forma || l.forma === forma)
+          ? total + l.cantidad
+          : total,
+      0,
+    )
   }
 
   /** Suma una unidad de la línea con esa clave, o agrega la línea nueva si no está. */
@@ -79,14 +97,17 @@ export const usePedido = defineStore('pedido', () => {
     else lineas.value.push(nueva)
   }
 
-  function sumar(producto: Producto) {
-    agregar({ clave: `producto-${producto.id}`, cantidad: 1, tipo: 'producto', producto })
+  /** Suma un producto; si es una pizza, con su forma (piedra o molde). */
+  function sumar(producto: Producto, forma: FormaDePizza | null = null) {
+    const clave = forma ? `producto-${producto.id}-${forma}` : `producto-${producto.id}`
+    agregar({ clave, cantidad: 1, tipo: 'producto', producto, forma })
   }
 
   /** Muzzarella / Especial y Especial / Muzzarella son el mismo miti miti (misma línea). */
-  function sumarMitiMiti(primera: Producto, segunda: Producto) {
+  function sumarMitiMiti(primera: Producto, segunda: Producto, forma: FormaDePizza) {
     const [a, b] = primera.id < segunda.id ? [primera, segunda] : [segunda, primera]
-    agregar({ clave: `miti-${a.id}-${b.id}`, cantidad: 1, tipo: 'miti_miti', primera, segunda })
+    const clave = `miti-${a.id}-${b.id}-${forma}`
+    agregar({ clave, cantidad: 1, tipo: 'miti_miti', primera, segunda, forma })
   }
 
   /** Mismo nombre (sin importar mayúsculas) y mismo precio: misma línea. */

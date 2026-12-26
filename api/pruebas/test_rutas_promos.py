@@ -132,8 +132,8 @@ def test_una_promo_desactivada_no_se_aplica_en_las_ventas(admin: FlaskClient) ->
         {
             "medio_de_precios": "efectivo",
             "items": [
-                {"tipo": "producto", "producto_id": muzza.id, "cantidad": 2},
-                {"tipo": "producto", "producto_id": especial.id},
+                {"tipo": "producto", "producto_id": muzza.id, "cantidad": 2, "forma": "piedra"},
+                {"tipo": "producto", "producto_id": especial.id, "forma": "piedra"},
             ],
             "pagado_efectivo": sueltas,
             "pagado_transferencia": 0,

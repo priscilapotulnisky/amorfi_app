@@ -8,6 +8,7 @@ from amorfi.modelos import (
     Caja,
     Categoria,
     ComponenteDePromo,
+    FormaDePizza,
     ItemDeVenta,
     MedioDePago,
     Producto,
@@ -31,19 +32,21 @@ from amorfi.servicios.promos import Clave, PromoDisponible, ResultadoDePromos, m
 
 @dataclass(frozen=True)
 class ItemDeProducto:
-    """Un producto del catálogo."""
+    """Un producto del catálogo. Si es una pizza, con su forma (piedra o molde)."""
 
     producto_id: int
     cantidad: int = 1
+    forma: FormaDePizza | None = None
 
 
 @dataclass(frozen=True)
 class ItemMitiMiti:
-    """Mitad de una pizza y mitad de otra."""
+    """Mitad de una pizza y mitad de otra, con su forma (la de la pizza entera)."""
 
     producto_id: int
     segundo_producto_id: int
     cantidad: int = 1
+    forma: FormaDePizza | None = None
 
 
 @dataclass(frozen=True)
@@ -144,13 +147,23 @@ def armar_item(
     def precio(producto: Producto) -> int:
         return precio_segun_medio(producto.precio_efectivo, producto.precio_transferencia, medio)
 
+    def controlar_forma(es_pizza: bool, forma: FormaDePizza | None) -> None:
+        """Las pizzas tienen que decir si son a la piedra o al molde; lo demás, no."""
+        if es_pizza and forma is None:
+            raise ItemInvalido("Falta elegir si la pizza es a la piedra o al molde.")
+        if not es_pizza and forma is not None:
+            raise ItemInvalido("Solo las pizzas son a la piedra o al molde.")
+
     # Vacíos en un ítem libre; el segundo, solo en un miti miti.
     producto_id: int | None
     segundo_id: int | None
+    forma: FormaDePizza | None = None
 
     match pedido:
         case ItemDeProducto():
             producto = disponible(pedido.producto_id)
+            controlar_forma(producto.categoria is Categoria.PIZZA, pedido.forma)
+            forma = pedido.forma
             tipo, nombre, precio_unitario = TipoDeItem.PRODUCTO, producto.nombre, precio(producto)
             producto_id, segundo_id = producto.id, None
 
@@ -159,6 +172,8 @@ def armar_item(
             segunda = disponible(pedido.segundo_producto_id)
             if primera.categoria is not Categoria.PIZZA or segunda.categoria is not Categoria.PIZZA:
                 raise MitiMitiInvalido()
+            controlar_forma(True, pedido.forma)
+            forma = pedido.forma
             tipo = TipoDeItem.MITI_MITI
             nombre = f"Miti miti: {primera.nombre} / {segunda.nombre}"
             precio_unitario = precio_miti_miti(precio(primera), precio(segunda))
@@ -178,6 +193,7 @@ def armar_item(
         producto_id=producto_id,
         segundo_producto_id=segundo_id,
         nombre=nombre,
+        forma=forma,
         cantidad=pedido.cantidad,
         precio_unitario=precio_unitario,
         subtotal=precio_unitario * pedido.cantidad,

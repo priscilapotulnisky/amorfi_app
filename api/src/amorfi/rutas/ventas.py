@@ -40,10 +40,10 @@ def venta_no_encontrada() -> tuple[Response, int]:
 def a_item_pedido(item: ItemNuevo) -> servicio_ventas.ItemPedido:
     """Pasa un ítem del esquema (lo que llegó por HTTP) al formato del servicio."""
     if isinstance(item, ItemDeProductoNuevo):
-        return servicio_ventas.ItemDeProducto(item.producto_id, item.cantidad)
+        return servicio_ventas.ItemDeProducto(item.producto_id, item.cantidad, item.forma)
     if isinstance(item, ItemMitiMitiNuevo):
         return servicio_ventas.ItemMitiMiti(
-            item.producto_id, item.segundo_producto_id, item.cantidad
+            item.producto_id, item.segundo_producto_id, item.cantidad, item.forma
         )
     return servicio_ventas.ItemLibre(item.nombre, item.precio, item.cantidad)
 

@@ -3,6 +3,7 @@
  * Los productos para sumar al pedido: un buscador y un botón por producto, por categoría.
  * Los que llevan stock muestran cuántos quedan (descontando lo que ya está en el pedido).
  * Si no queda, se puede vender igual (se arma en el momento): solo se avisa.
+ * Las pizzas tienen dos botones, Piedra y Molde: un clic la suma con esa forma.
  * Arriba, los botones para sumar un miti miti o un ítem libre.
  */
 import { computed, ref } from 'vue'
@@ -13,7 +14,7 @@ import VentanaItemLibre from '@/componentes/VentanaItemLibre.vue'
 import VentanaMitiMiti from '@/componentes/VentanaMitiMiti.vue'
 import { precioSegunMedio, usePedido } from '@/almacenes/pedido'
 import type { Producto } from '@/servicios/catalogo'
-import { agruparProductos } from '@/utilidades/carta'
+import { agruparProductos, FORMAS } from '@/utilidades/carta'
 import { formatearPrecio } from '@/utilidades/formato'
 
 const props = defineProps<{
@@ -59,28 +60,45 @@ function quedan(producto: Producto): number | null {
     <section v-for="grupo in grupos" :key="grupo.categoria" class="elegir__grupo">
       <h2 class="elegir__subtitulo">{{ grupo.nombre }}</h2>
       <div class="elegir__botones">
-        <button
-          v-for="producto in grupo.productos"
-          :key="producto.id"
-          type="button"
-          class="producto"
-          @click="pedido.sumar(producto)"
-        >
-          <span class="producto__nombre">{{ producto.nombre }}</span>
-          <span class="producto__datos">
-            <span>{{ formatearPrecio(precioSegunMedio(producto, pedido.medio)) }}</span>
-            <span
-              v-if="quedan(producto) !== null"
-              class="producto__stock"
-              :class="{
-                'producto__stock--poco': quedan(producto)! > 0 && quedan(producto)! <= 3,
-                'producto__stock--sin': quedan(producto)! <= 0,
-              }"
-            >
-              {{ quedan(producto)! > 0 ? `Quedan ${quedan(producto)}` : 'Sin stock' }}
+        <template v-for="producto in grupo.productos" :key="producto.id">
+          <div v-if="producto.categoria === 'pizza'" class="producto producto--pizza">
+            <span class="producto__nombre">{{ producto.nombre }}</span>
+            <span class="producto__datos">
+              {{ formatearPrecio(precioSegunMedio(producto, pedido.medio)) }}
             </span>
-          </span>
-        </button>
+            <div class="producto__formas">
+              <button
+                v-for="{ forma, texto } in FORMAS"
+                :key="forma"
+                type="button"
+                class="producto__forma"
+                :aria-label="`Sumar ${producto.nombre} ${forma === 'piedra' ? 'a la piedra' : 'al molde'}`"
+                @click="pedido.sumar(producto, forma)"
+              >
+                {{ texto }}
+                <span v-if="pedido.unidadesDe(producto.id, forma)" class="producto__en-pedido">
+                  {{ pedido.unidadesDe(producto.id, forma) }}
+                </span>
+              </button>
+            </div>
+          </div>
+          <button v-else type="button" class="producto" @click="pedido.sumar(producto)">
+            <span class="producto__nombre">{{ producto.nombre }}</span>
+            <span class="producto__datos">
+              <span>{{ formatearPrecio(precioSegunMedio(producto, pedido.medio)) }}</span>
+              <span
+                v-if="quedan(producto) !== null"
+                class="producto__stock"
+                :class="{
+                  'producto__stock--poco': quedan(producto)! > 0 && quedan(producto)! <= 3,
+                  'producto__stock--sin': quedan(producto)! <= 0,
+                }"
+              >
+                {{ quedan(producto)! > 0 ? `Quedan ${quedan(producto)}` : 'Sin stock' }}
+              </span>
+            </span>
+          </button>
+        </template>
       </div>
     </section>
 
@@ -145,6 +163,61 @@ function quedan(producto: Producto): number | null {
 
 .producto:active {
   background: var(--rojo-suave);
+}
+
+/* La pizza no es un botón: adentro tiene los dos (Piedra y Molde). */
+.producto--pizza {
+  cursor: default;
+}
+
+.producto--pizza:hover {
+  border-color: var(--crema-borde);
+}
+
+.producto--pizza:active {
+  background: var(--crema-claro);
+}
+
+.producto__formas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--espacio-1);
+}
+
+.producto__forma {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espacio-1);
+  min-height: 2.25rem;
+  padding: 0 var(--espacio-2);
+  background: white;
+  border: 2px solid var(--crema-borde);
+  border-radius: var(--redondeo);
+  color: var(--texto);
+  font-size: var(--tamano-chico);
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+
+.producto__forma:hover {
+  border-color: var(--rojo-amorfi);
+}
+
+.producto__forma:active {
+  background: var(--rojo-suave);
+}
+
+/* Cuántas de esa forma ya hay en el pedido. */
+.producto__en-pedido {
+  min-width: 1.25rem;
+  padding: 0 var(--espacio-1);
+  background: var(--rojo-amorfi);
+  border-radius: 999px;
+  color: white;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .producto__nombre {

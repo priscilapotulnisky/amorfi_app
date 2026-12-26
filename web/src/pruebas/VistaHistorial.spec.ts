@@ -31,6 +31,7 @@ function venta(id: number, cambios: Record<string, unknown> = {}) {
         tipo: 'producto',
         producto_id: 1,
         segundo_producto_id: null,
+        forma: null,
         nombre: 'Muzzarella',
         cantidad: 2,
         precio_unitario: 8000,

@@ -12,7 +12,7 @@ from amorfi.esquemas.comun import (
     Precio,
     TextoSinEspaciosEnLosBordes,
 )
-from amorfi.modelos import MedioDePago, TipoDeItem
+from amorfi.modelos import FormaDePizza, MedioDePago, TipoDeItem
 
 # --- Lo que entra ---
 
@@ -23,6 +23,7 @@ class ItemDeProductoNuevo(BaseModel):
     tipo: Literal["producto"]
     producto_id: Identificador
     cantidad: Cantidad = 1
+    forma: FormaDePizza | None = None  # obligatoria en las pizzas (lo controla el servicio)
 
 
 class ItemMitiMitiNuevo(BaseModel):
@@ -32,6 +33,7 @@ class ItemMitiMitiNuevo(BaseModel):
     producto_id: Identificador
     segundo_producto_id: Identificador
     cantidad: Cantidad = 1
+    forma: FormaDePizza | None = None  # obligatoria (lo controla el servicio)
 
 
 class ItemLibreNuevo(BaseModel):
@@ -84,6 +86,7 @@ class ItemDetalle(BaseModel):
     producto_id: int | None
     segundo_producto_id: int | None
     nombre: str
+    forma: FormaDePizza | None
     cantidad: int
     precio_unitario: int
     subtotal: int
@@ -130,6 +133,7 @@ class ItemCotizado(BaseModel):
     producto_id: int | None
     segundo_producto_id: int | None
     nombre: str
+    forma: FormaDePizza | None
     cantidad: int
     precio_unitario: int
     subtotal: int

@@ -7,7 +7,7 @@ from ayudantes import CONTRASENA, entrar_como
 from flask.testing import FlaskClient
 
 from amorfi.extensiones import db
-from amorfi.modelos import Categoria, MedioDePago, Rol, TipoDeItem
+from amorfi.modelos import Categoria, FormaDePizza, MedioDePago, Rol, TipoDeItem
 from amorfi.repositorios.ventas import ItemsVendidos
 from amorfi.servicios.caja import abrir_caja
 from amorfi.servicios.historial import resumen_por_producto, sumar_por_producto
@@ -35,8 +35,12 @@ def fila(
     producto: int | None = None,
     segundo: int | None = None,
     nombre: str = "",
+    forma: FormaDePizza | None = None,
 ) -> ItemsVendidos:
-    return ItemsVendidos(tipo, producto, segundo, nombre, cantidad, importe)
+    return ItemsVendidos(tipo, producto, segundo, nombre, cantidad, importe, forma)
+
+
+PIEDRA, MOLDE = FormaDePizza.PIEDRA, FormaDePizza.MOLDE
 
 
 # --- La regla pura (sin base de datos) ---
@@ -65,6 +69,23 @@ def test_el_miti_miti_es_media_pizza_de_cada_gusto() -> None:
     assert [(x.nombre, x.unidades, x.importe) for x in lineas] == [
         ("Muzzarella", 2.5, 16000 + 4500),
         ("Fugazzeta", 0.5, 4500),
+    ]
+
+
+def test_las_pizzas_se_separan_por_forma() -> None:
+    lineas = sumar_por_producto(
+        [
+            fila(TipoDeItem.PRODUCTO, 3, 24000, 1, forma=PIEDRA),
+            fila(TipoDeItem.PRODUCTO, 1, 8000, 1, forma=MOLDE),
+            fila(TipoDeItem.MITI_MITI, 1, 9000, 1, 2, forma=MOLDE),  # Muzzarella / Fugazzeta
+        ],
+        NOMBRES,
+    )
+
+    assert [(x.nombre, x.forma, x.unidades) for x in lineas] == [
+        ("Muzzarella", PIEDRA, 3),
+        ("Muzzarella", MOLDE, 1.5),
+        ("Fugazzeta", MOLDE, 0.5),
     ]
 
 
@@ -130,29 +151,48 @@ def vender(ids: dict[str, int], items: list[ItemPedido], total: int, el: datetim
 
 def test_el_resumen_de_un_periodo(ids: dict[str, int]) -> None:
     dia_10 = datetime(2026, 12, 10, 21, 0, tzinfo=UTC)  # 18:00 en Argentina
-    vender(ids, [ItemDeProducto(ids["muzza"], 2), ItemDeProducto(ids["carne"], 6)], 29200, dia_10)
     vender(
         ids,
-        [ItemMitiMiti(ids["muzza"], ids["fuga"]), ItemLibre("Baño", 500)],
+        [
+            ItemDeProducto(ids["muzza"], 2, forma=FormaDePizza.PIEDRA),
+            ItemDeProducto(ids["carne"], 6),
+        ],
+        29200,
+        dia_10,
+    )
+    vender(
+        ids,
+        [
+            ItemMitiMiti(ids["muzza"], ids["fuga"], forma=FormaDePizza.MOLDE),
+            ItemLibre("Baño", 500),
+        ],
         9000,  # miti: (4000 + 4500) = 8500 -> 8500; + 500
         dia_10,
     )
-    anulada = vender(ids, [ItemDeProducto(ids["fuga"], 10)], 90000, dia_10)
+    anulada = vender(
+        ids, [ItemDeProducto(ids["fuga"], 10, forma=FormaDePizza.PIEDRA)], 90000, dia_10
+    )
     anular_venta(anulada, ids["usuario"])
     vender(ids, [ItemDeProducto(ids["carne"], 50)], 110000, datetime(2026, 12, 20, tzinfo=UTC))
 
     lineas = resumen_por_producto(date(2026, 12, 10), date(2026, 12, 10))
 
-    assert [(x.nombre, x.unidades, x.importe) for x in lineas] == [
-        ("Carne", 6, 13200),
-        ("Muzzarella", 2.5, 16000 + 4250),
-        ("Baño", 1, 500),
-        ("Fugazzeta", 0.5, 4250),  # la anulada (10 Fugazzeta) no cuenta
+    assert [(x.nombre, x.forma, x.unidades, x.importe) for x in lineas] == [
+        ("Carne", None, 6, 13200),
+        ("Muzzarella", PIEDRA, 2, 16000),
+        ("Baño", None, 1, 500),
+        ("Fugazzeta", MOLDE, 0.5, 4250),  # la anulada (10 Fugazzeta) no cuenta
+        ("Muzzarella", MOLDE, 0.5, 4250),
     ]
 
 
 def test_la_ruta_es_solo_del_administrador(cliente: FlaskClient, ids: dict[str, int]) -> None:
-    vender(ids, [ItemDeProducto(ids["muzza"])], 8000, datetime(2026, 12, 10, 21, tzinfo=UTC))
+    vender(
+        ids,
+        [ItemDeProducto(ids["muzza"], forma=FormaDePizza.PIEDRA)],
+        8000,
+        datetime(2026, 12, 10, 21, tzinfo=UTC),
+    )
 
     entrar_como(cliente, "empleado")
     assert cliente.get("/api/resumen/productos").status_code == 403
@@ -165,6 +205,7 @@ def test_la_ruta_es_solo_del_administrador(cliente: FlaskClient, ids: dict[str, 
             "producto_id": ids["muzza"],
             "nombre": "Muzzarella",
             "categoria": "pizza",
+            "forma": "piedra",
             "unidades": 1.0,
             "importe": 8000,
         }

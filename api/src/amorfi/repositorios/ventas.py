@@ -7,12 +7,12 @@ from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.orm import selectinload
 
 from amorfi.extensiones import db
-from amorfi.modelos import ItemDeVenta, TipoDeItem, Venta
+from amorfi.modelos import FormaDePizza, ItemDeVenta, TipoDeItem, Venta
 
 
 @dataclass(frozen=True)
 class ItemsVendidos:
-    """Ítems iguales sumados: mismo tipo, mismos productos y mismo nombre."""
+    """Ítems iguales sumados: mismo tipo, mismos productos, mismo nombre y misma forma."""
 
     tipo: TipoDeItem
     producto_id: int | None
@@ -20,6 +20,7 @@ class ItemsVendidos:
     nombre: str
     cantidad: int
     importe: int
+    forma: FormaDePizza | None = None  # en las pizzas (vacía en las ventas de antes)
 
 
 @dataclass(frozen=True)
@@ -109,6 +110,7 @@ def items_vendidos(desde: datetime | None, hasta: datetime | None) -> list[Items
         ItemDeVenta.producto_id,
         ItemDeVenta.segundo_producto_id,
         ItemDeVenta.nombre,
+        ItemDeVenta.forma,
     )
     consulta = (
         select(*columnas, func.sum(ItemDeVenta.cantidad), func.sum(ItemDeVenta.subtotal))
@@ -117,6 +119,8 @@ def items_vendidos(desde: datetime | None, hasta: datetime | None) -> list[Items
         .group_by(*columnas)
     )
     return [
-        ItemsVendidos(tipo, producto_id, segundo_id, nombre, int(cantidad), int(importe))
-        for tipo, producto_id, segundo_id, nombre, cantidad, importe in db.session.execute(consulta)
+        ItemsVendidos(tipo, producto_id, segundo_id, nombre, int(cantidad), int(importe), forma)
+        for tipo, producto_id, segundo_id, nombre, forma, cantidad, importe in db.session.execute(
+            consulta
+        )
     ]

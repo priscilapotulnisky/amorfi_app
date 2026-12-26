@@ -9,6 +9,7 @@ function item(nombre: string, cantidad = 1) {
     tipo: 'producto' as const,
     producto_id: 1,
     segundo_producto_id: null,
+    forma: null,
     nombre,
     cantidad,
     precio_unitario: 1000,

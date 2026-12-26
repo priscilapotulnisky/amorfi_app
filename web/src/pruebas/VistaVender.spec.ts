@@ -149,8 +149,14 @@ async function abrirCon(vista: Vista, efectivo: string, transferencia: string) {
   await flushPromises()
 }
 
-function botonDe(vista: Vista, nombre: string) {
-  return vista.findAll('button.producto').find((b) => b.text().startsWith(nombre))!
+/**
+ * El botón que suma ese producto. Las pizzas tienen dos (Piedra y Molde): por defecto,
+ * el de Piedra.
+ */
+function botonDe(vista: Vista, nombre: string, forma: 'Piedra' | 'Molde' = 'Piedra') {
+  const producto = vista.findAll('.producto').find((p) => p.text().startsWith(nombre))!
+  if (producto.element.tagName === 'BUTTON') return producto
+  return producto.findAll('button').find((b) => b.text().startsWith(forma))!
 }
 
 describe('VistaVender: la caja', () => {
@@ -159,7 +165,7 @@ describe('VistaVender: la caja', () => {
     const vista = await montar()
 
     expect(vista.text()).not.toContain('Abrir la caja')
-    expect(vista.findAll('button.producto').map((b) => b.text())).toHaveLength(3)
+    expect(vista.findAll('.producto')).toHaveLength(3)
   })
 
   it('sin caja, pide abrirla; al abrirla, muestra los productos', async () => {
@@ -268,6 +274,22 @@ describe('VistaVender: armar el pedido', () => {
     ])
   })
 
+  it('cada pizza se suma a la piedra o al molde, en líneas separadas', async () => {
+    simularApi({ 'GET /api/caja': respuesta(200, CAJA) })
+    const vista = await montar()
+
+    await botonDe(vista, 'Muzzarella', 'Piedra').trigger('click')
+    await botonDe(vista, 'Muzzarella', 'Molde').trigger('click')
+    await botonDe(vista, 'Muzzarella', 'Molde').trigger('click')
+
+    expect(vista.findAll('.linea__nombre').map((l) => l.text())).toEqual([
+      'Muzzarella · Piedra',
+      'Muzzarella · Molde',
+    ])
+    // Cada botón muestra cuántas de esa forma hay en el pedido.
+    expect(botonDe(vista, 'Muzzarella', 'Molde').text()).toBe('Molde 2')
+  })
+
   it('pide el total a la API un instante después del último cambio', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const fetch = simularApi({
@@ -287,7 +309,7 @@ describe('VistaVender: armar el pedido', () => {
     expect(llamadasA(fetch, 'POST /api/ventas/cotizar')).toEqual([
       {
         medio_de_precios: 'efectivo',
-        items: [{ tipo: 'producto', producto_id: 1, cantidad: 2 }],
+        items: [{ tipo: 'producto', producto_id: 1, cantidad: 2, forma: 'piedra' }],
         descuento: 0,
       },
     ])
@@ -442,7 +464,7 @@ describe('VistaVender: cobrar', () => {
     expect(llamadasA(fetch, 'POST /api/ventas')).toEqual([
       {
         medio_de_precios: 'efectivo',
-        items: [{ tipo: 'producto', producto_id: 1, cantidad: 2 }],
+        items: [{ tipo: 'producto', producto_id: 1, cantidad: 2, forma: 'piedra' }],
         pagado_efectivo: 16000,
         pagado_transferencia: 0,
         descuento: 0,

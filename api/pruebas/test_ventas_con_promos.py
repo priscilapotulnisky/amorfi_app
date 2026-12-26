@@ -5,7 +5,7 @@ from ayudantes import CONTRASENA, entrar_como, enviar
 from flask.testing import FlaskClient
 
 from amorfi.datos_iniciales import leer_carta, leer_promos
-from amorfi.modelos import Categoria, MedioDePago, Rol, Venta
+from amorfi.modelos import Categoria, FormaDePizza, MedioDePago, Rol, Venta
 from amorfi.repositorios import productos, promos, transaccion
 from amorfi.servicios.caja import abrir_caja
 from amorfi.servicios.catalogo_de_promos import cargar_promos
@@ -69,7 +69,10 @@ def promos_de(venta: Venta) -> dict[str, int]:
 def test_una_promo_se_aplica_sola(id_usuario: int) -> None:
     venta = vender(
         id_usuario,
-        [ItemDeProducto(id_de("Muzzarella"), 2), ItemDeProducto(id_de("Especial"))],
+        [
+            ItemDeProducto(id_de("Muzzarella"), 2, forma=FormaDePizza.PIEDRA),
+            ItemDeProducto(id_de("Especial"), forma=FormaDePizza.PIEDRA),
+        ],
         total=22500,
     )
 
@@ -81,9 +84,9 @@ def test_una_promo_se_aplica_sola(id_usuario: int) -> None:
 def test_elige_la_combinacion_mas_barata(id_usuario: int) -> None:
     # 3 Muzzarella + Especial + Fugazzeta: Promo 1 + dos sueltas = 39000
     items: list[ItemPedido] = [
-        ItemDeProducto(id_de("Muzzarella"), 3),
-        ItemDeProducto(id_de("Especial")),
-        ItemDeProducto(id_de("Fugazzeta")),
+        ItemDeProducto(id_de("Muzzarella"), 3, forma=FormaDePizza.PIEDRA),
+        ItemDeProducto(id_de("Especial"), forma=FormaDePizza.PIEDRA),
+        ItemDeProducto(id_de("Fugazzeta"), forma=FormaDePizza.PIEDRA),
     ]
 
     venta = vender(id_usuario, items, total=39000)
@@ -94,7 +97,7 @@ def test_elige_la_combinacion_mas_barata(id_usuario: int) -> None:
 def test_las_empanadas_comunes_se_mezclan(id_usuario: int) -> None:
     # Muzzarella + 18 comunes de distintos gustos: Promo 7 + Docena = 44500
     items: list[ItemPedido] = [
-        ItemDeProducto(id_de("Muzzarella")),
+        ItemDeProducto(id_de("Muzzarella"), forma=FormaDePizza.PIEDRA),
         empanadas("Carne", 10),
         empanadas("Pollo", 5),
         empanadas("Humita", 3),
@@ -123,8 +126,8 @@ def test_por_transferencia_se_usa_el_precio_de_transferencia_de_la_promo(
     id_usuario: int,
 ) -> None:
     items: list[ItemPedido] = [
-        ItemDeProducto(id_de("Muzzarella"), 2),
-        ItemDeProducto(id_de("Especial")),
+        ItemDeProducto(id_de("Muzzarella"), 2, forma=FormaDePizza.PIEDRA),
+        ItemDeProducto(id_de("Especial"), forma=FormaDePizza.PIEDRA),
     ]
 
     venta = vender(id_usuario, items, total=23500, medio=TRANSFERENCIA)
@@ -134,8 +137,10 @@ def test_por_transferencia_se_usa_el_precio_de_transferencia_de_la_promo(
 
 def test_el_miti_miti_y_los_items_libres_no_entran_en_promos(id_usuario: int) -> None:
     items: list[ItemPedido] = [
-        ItemMitiMiti(id_de("Muzzarella"), id_de("Muzzarella")),  # 8000
-        ItemMitiMiti(id_de("Muzzarella"), id_de("Especial")),  # 4000 + 4500 = 8500
+        ItemMitiMiti(id_de("Muzzarella"), id_de("Muzzarella"), forma=FormaDePizza.PIEDRA),  # 8000
+        ItemMitiMiti(
+            id_de("Muzzarella"), id_de("Especial"), forma=FormaDePizza.PIEDRA
+        ),  # 4000 + 4500 = 8500
         ItemLibre("Muzzarella de regalo", 8000),
     ]
 
@@ -152,7 +157,10 @@ def test_una_promo_desactivada_no_se_aplica(id_usuario: int) -> None:
 
     venta = vender(
         id_usuario,
-        [ItemDeProducto(id_de("Muzzarella"), 2), ItemDeProducto(id_de("Especial"))],
+        [
+            ItemDeProducto(id_de("Muzzarella"), 2, forma=FormaDePizza.PIEDRA),
+            ItemDeProducto(id_de("Especial"), forma=FormaDePizza.PIEDRA),
+        ],
         total=25000,
     )
 
@@ -161,8 +169,8 @@ def test_una_promo_desactivada_no_se_aplica(id_usuario: int) -> None:
 
 def test_el_descuento_manual_va_despues_de_las_promos(id_usuario: int) -> None:
     items: list[ItemPedido] = [
-        ItemDeProducto(id_de("Muzzarella"), 2),
-        ItemDeProducto(id_de("Especial")),
+        ItemDeProducto(id_de("Muzzarella"), 2, forma=FormaDePizza.PIEDRA),
+        ItemDeProducto(id_de("Especial"), forma=FormaDePizza.PIEDRA),
     ]
 
     venta = vender(id_usuario, items, total=22000, descuento=500)
@@ -172,8 +180,8 @@ def test_el_descuento_manual_va_despues_de_las_promos(id_usuario: int) -> None:
 
 def test_el_descuento_manual_no_puede_superar_lo_que_queda(id_usuario: int) -> None:
     items: list[ItemPedido] = [
-        ItemDeProducto(id_de("Muzzarella"), 2),
-        ItemDeProducto(id_de("Especial")),
+        ItemDeProducto(id_de("Muzzarella"), 2, forma=FormaDePizza.PIEDRA),
+        ItemDeProducto(id_de("Especial"), forma=FormaDePizza.PIEDRA),
     ]
 
     with pytest.raises(DescuentoInvalido):
@@ -185,8 +193,13 @@ def test_la_respuesta_incluye_las_promos(id_usuario: int, cliente: FlaskClient) 
     venta = {
         "medio_de_precios": "efectivo",
         "items": [
-            {"tipo": "producto", "producto_id": id_de("Muzzarella"), "cantidad": 2},
-            {"tipo": "producto", "producto_id": id_de("Especial")},
+            {
+                "tipo": "producto",
+                "producto_id": id_de("Muzzarella"),
+                "cantidad": 2,
+                "forma": "piedra",
+            },
+            {"tipo": "producto", "producto_id": id_de("Especial"), "forma": "piedra"},
         ],
         "pagado_efectivo": 22500,
         "pagado_transferencia": 0,

@@ -3,9 +3,19 @@ import { api, type Pagina } from './api'
 import type { MedioDePago } from './caja'
 
 /** Un ítem del pedido, como lo espera la API. */
+/** Cómo se hace una pizza (mismo precio de las dos formas). */
+export type FormaDePizza = 'piedra' | 'molde'
+
+// La forma va en las pizzas y en el miti miti (la API la exige ahí y la rechaza en lo demás).
 export type ItemPedido =
-  | { tipo: 'producto'; producto_id: number; cantidad: number }
-  | { tipo: 'miti_miti'; producto_id: number; segundo_producto_id: number; cantidad: number }
+  | { tipo: 'producto'; producto_id: number; cantidad: number; forma?: FormaDePizza }
+  | {
+      tipo: 'miti_miti'
+      producto_id: number
+      segundo_producto_id: number
+      cantidad: number
+      forma: FormaDePizza
+    }
   | { tipo: 'libre'; nombre: string; precio: number; cantidad: number }
 
 export interface ItemCotizado {
@@ -13,6 +23,7 @@ export interface ItemCotizado {
   producto_id: number | null
   segundo_producto_id: number | null
   nombre: string
+  forma: FormaDePizza | null // vacía en lo que no es pizza (y en las ventas de antes)
   cantidad: number
   precio_unitario: number
   subtotal: number
