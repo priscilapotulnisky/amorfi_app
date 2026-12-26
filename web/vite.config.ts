@@ -1,4 +1,4 @@
-import { fileURLToPath, URL } from 'node:url'
+import { resolve } from 'node:path'
 
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
@@ -10,7 +10,10 @@ export default defineConfig({
   resolve: {
     alias: {
       // "@/..." apunta a src/ (ej.: import App from '@/App.vue').
-      '@': fileURLToPath(new URL('./src', import.meta.url)),
+      // Se arma desde la carpeta en la que se corre (npm siempre corre en web/), y no
+      // desde la ubicación de este archivo: en Windows esa ruta puede decir "C:\" cuando
+      // la terminal dice "c:\", y entonces Vue se carga dos veces y las pruebas fallan.
+      '@': resolve(process.cwd(), 'src'),
     },
   },
   server: {

@@ -1,8 +1,7 @@
-<script setup lang="ts"></script>
+<script setup lang="ts">
+import { RouterView } from 'vue-router'
+</script>
 
 <template>
-  <main>
-    <h1>Amorfi</h1>
-    <p>Ventas, stock y caja de la pizzería.</p>
-  </main>
+  <RouterView />
 </template>
