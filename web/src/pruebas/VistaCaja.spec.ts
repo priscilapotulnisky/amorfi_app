@@ -218,3 +218,96 @@ describe('VistaCaja: gastos', () => {
     expect(vista.get('dialog').text()).toContain('La caja ya se cerró.')
   })
 })
+
+describe('VistaCaja: cerrar', () => {
+  const CERRADA = {
+    ...CAJA_ABIERTA,
+    abierta: false,
+    cerrada_en: '2026-12-27T01:30:00Z', // 22:30 en Argentina
+    cerrada_por_id: 1,
+  }
+
+  type Vista = Awaited<ReturnType<typeof montar>>
+
+  function boton(vista: Vista, texto: string, dentro = 'body') {
+    const lugar = dentro === 'body' ? vista : vista.get(dentro)
+    return lugar.findAll('button').find((b) => b.text() === texto)!
+  }
+
+  it('pide confirmación mostrando los números al día', async () => {
+    const fetch = simularFetch(
+      respuesta(200, CAJA_ABIERTA),
+      respuesta(200, { ...CAJA_ABIERTA, efectivo_esperado: 40000 }),
+    )
+    const vista = await montar()
+
+    await boton(vista, 'Cerrar caja').trigger('click')
+    await flushPromises()
+
+    expect(fetch).toHaveBeenCalledTimes(2) // volvió a pedir la caja, todavía no la cerró
+    const ventana = vista.get('dialog')
+    expect(ventana.text()).toContain(formatearPrecio(40000))
+    expect(ventana.text()).toContain('ya no se pueden anular')
+  })
+
+  it('al confirmar, la cierra y muestra la foto del cierre', async () => {
+    const fetch = simularFetch(
+      respuesta(200, CAJA_ABIERTA),
+      respuesta(200, CAJA_ABIERTA),
+      respuesta(200, CERRADA),
+    )
+    const vista = await montar()
+
+    await boton(vista, 'Cerrar caja').trigger('click')
+    await flushPromises()
+    await boton(vista, 'Cerrar caja', 'dialog').trigger('click')
+    await flushPromises()
+
+    const pedido = llamada(fetch, 2)
+    expect([pedido.metodo, pedido.direccion]).toEqual(['POST', '/api/caja/cerrar'])
+    expect(vista.find('dialog').exists()).toBe(false)
+    expect(vista.text()).toContain('Caja cerrada a las 22:30.')
+    expect(vista.get('tfoot').text()).toContain('Al cerrar había')
+    expect(vista.find('.gastos').exists()).toBe(false)
+  })
+
+  it('después del cierre, deja abrir otra caja', async () => {
+    simularFetch(
+      respuesta(200, CAJA_ABIERTA),
+      respuesta(200, CAJA_ABIERTA),
+      respuesta(200, CERRADA),
+      respuesta(201, { ...CAJA_ABIERTA, id: 2 }),
+    )
+    const vista = await montar()
+    await boton(vista, 'Cerrar caja').trigger('click')
+    await flushPromises()
+    await boton(vista, 'Cerrar caja', 'dialog').trigger('click')
+    await flushPromises()
+
+    await boton(vista, 'Abrir otra caja').trigger('click')
+    const [efectivo, transferencia] = vista.findAll('form input')
+    await efectivo!.setValue('10000')
+    await transferencia!.setValue('0')
+    await vista.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(vista.text()).toContain('Caja abierta')
+    expect(vista.text()).not.toContain('Caja cerrada a las')
+  })
+
+  it('si el cierre falla, lo dice y la caja sigue abierta', async () => {
+    simularFetch(
+      respuesta(200, CAJA_ABIERTA),
+      respuesta(200, CAJA_ABIERTA),
+      errorDeApi(409, 'no_hay_caja_abierta', 'No hay ninguna caja abierta.'),
+    )
+    const vista = await montar()
+
+    await boton(vista, 'Cerrar caja').trigger('click')
+    await flushPromises()
+    await boton(vista, 'Cerrar caja', 'dialog').trigger('click')
+    await flushPromises()
+
+    expect(vista.get('dialog').text()).toContain('No hay ninguna caja abierta.')
+  })
+})

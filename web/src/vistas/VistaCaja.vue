@@ -2,7 +2,7 @@
 /*
   La caja del día: sus números, cuánto debería haber en cada medio y los gastos (que se
   cargan y se anulan acá). Si no hay ninguna abierta, deja abrirla. La ven y la manejan
-  los dos roles. (El cierre se suma en el próximo paso.)
+  los dos roles. Al cerrarla, muestra la foto del cierre y deja abrir la siguiente.
 */
 import { computed, onMounted, ref } from 'vue'
 
@@ -14,7 +14,13 @@ import ResumenDeCaja from '@/componentes/ResumenDeCaja.vue'
 import VentanaDeConfirmacion from '@/componentes/VentanaDeConfirmacion.vue'
 import VentanaGasto from '@/componentes/VentanaGasto.vue'
 import { ErrorDeApi } from '@/servicios/api'
-import { anularGasto, consultarCajaAbierta, type Caja, type Gasto } from '@/servicios/caja'
+import {
+  anularGasto,
+  cerrarCaja,
+  consultarCajaAbierta,
+  type Caja,
+  type Gasto,
+} from '@/servicios/caja'
 import { formatearFechaYHora, formatearHora, formatearPrecio } from '@/utilidades/formato'
 
 const caja = ref<Caja | null>(null)
@@ -23,6 +29,10 @@ const error = ref('')
 // Las ventanas: cargar un gasto, o confirmar la anulación de uno.
 const cargandoGasto = ref(false)
 const gastoAAnular = ref<Gasto | null>(null)
+const confirmandoCierre = ref(false)
+// La caja que se acaba de cerrar (su foto), hasta que se abre la siguiente.
+const cerrada = ref<Caja | null>(null)
+const abriendoOtra = ref(false)
 
 // Los gastos, del más nuevo al más viejo.
 const gastos = computed(() => [...(caja.value?.gastos ?? [])].reverse())
@@ -53,6 +63,28 @@ async function alAnularGasto() {
   await refrescar()
 }
 
+/** Antes de confirmar, los números al día (alguien pudo haber vendido mientras tanto). */
+async function pedirCierre() {
+  await refrescar()
+  confirmandoCierre.value = true
+}
+
+/** La acción que confirma la ventana: cerrar la caja. */
+async function cerrarLaCaja() {
+  cerrada.value = await cerrarCaja()
+}
+
+function alCerrar() {
+  confirmandoCierre.value = false
+  caja.value = null
+  abriendoOtra.value = false
+}
+
+function alAbrir(abierta: Caja) {
+  caja.value = abierta
+  cerrada.value = null
+}
+
 async function cargar() {
   cargando.value = true
   error.value = ''
@@ -79,7 +111,26 @@ onMounted(cargar)
       <BaseBoton variante="secundario" @click="cargar">Reintentar</BaseBoton>
     </div>
 
-    <AperturaDeCaja v-else-if="!caja" @abierta="caja = $event" />
+    <template v-else-if="!caja && cerrada">
+      <BaseAviso tipo="exito"
+        >Caja cerrada a las {{ formatearHora(cerrada.cerrada_en!) }}.</BaseAviso
+      >
+      <BaseTarjeta class="caja__tarjeta">
+        <div class="caja__encabezado">
+          <h2 class="caja__subtitulo">Cierre</h2>
+          <span class="caja__desde">
+            {{ formatearFechaYHora(cerrada.abierta_en) }} a {{ formatearHora(cerrada.cerrada_en!) }}
+          </span>
+        </div>
+        <ResumenDeCaja :caja="cerrada" />
+      </BaseTarjeta>
+      <AperturaDeCaja v-if="abriendoOtra" @abierta="alAbrir" />
+      <BaseBoton v-else variante="secundario" @click="abriendoOtra = true">
+        Abrir otra caja
+      </BaseBoton>
+    </template>
+
+    <AperturaDeCaja v-else-if="!caja" @abierta="alAbrir" />
 
     <BaseTarjeta v-else class="caja__tarjeta">
       <div class="caja__encabezado">
@@ -87,7 +138,10 @@ onMounted(cargar)
         <span class="caja__desde">desde {{ formatearFechaYHora(caja.abierta_en) }}</span>
       </div>
       <ResumenDeCaja :caja="caja" />
-      <BaseBoton variante="secundario" @click="cargar">Actualizar</BaseBoton>
+      <div class="caja__acciones">
+        <BaseBoton variante="secundario" @click="cargar">Actualizar</BaseBoton>
+        <BaseBoton variante="peligro" @click="pedirCierre">Cerrar caja</BaseBoton>
+      </div>
     </BaseTarjeta>
 
     <section v-if="caja && !cargando && !error" class="gastos" aria-labelledby="titulo-gastos">
@@ -126,6 +180,21 @@ onMounted(cargar)
     </section>
 
     <VentanaGasto v-if="cargandoGasto" @guardado="alCargarGasto" @cerrar="cargandoGasto = false" />
+
+    <VentanaDeConfirmacion
+      v-if="confirmandoCierre && caja"
+      titulo="Cerrar la caja"
+      texto-del-boton="Cerrar caja"
+      :accion="cerrarLaCaja"
+      @hecho="alCerrar"
+      @cerrar="confirmandoCierre = false"
+    >
+      <p>Al cerrar, estos números quedan guardados:</p>
+      <ResumenDeCaja :caja="caja" />
+      <BaseAviso tipo="info">
+        Después de cerrar, las ventas y los gastos de esta caja ya no se pueden anular.
+      </BaseAviso>
+    </VentanaDeConfirmacion>
 
     <VentanaDeConfirmacion
       v-if="gastoAAnular"
@@ -273,6 +342,12 @@ onMounted(cargar)
 .gasto--anulado .gasto__monto {
   color: var(--texto-suave);
   text-decoration: line-through;
+}
+
+.caja__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-3);
 }
 
 .caja__tarjeta :deep(.resumen) {

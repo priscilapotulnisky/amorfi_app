@@ -65,3 +65,8 @@ export function cargarGasto(
 export function anularGasto(id: number): Promise<Gasto> {
   return api.crear<Gasto>(`/gastos/${id}/anular`)
 }
+
+/** Cierra la caja abierta y devuelve la foto de sus números. */
+export function cerrarCaja(): Promise<Caja> {
+  return api.crear<Caja>('/caja/cerrar')
+}
