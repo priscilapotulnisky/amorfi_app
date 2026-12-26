@@ -4,7 +4,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { formatearFechaYHora, formatearHora, formatearPrecio } from '@/utilidades/formato'
 import VistaCaja from '@/vistas/VistaCaja.vue'
 
-import { errorDeApi, respuesta, simularFetch } from './ayudantes'
+import { errorDeApi, llamada, respuesta, simularFetch } from './ayudantes'
 
 const CAJA_ABIERTA = {
   id: 1,
@@ -92,5 +92,129 @@ describe('VistaCaja', () => {
     await flushPromises()
 
     expect(vista.text()).toContain('Caja abierta')
+  })
+})
+
+describe('VistaCaja: gastos', () => {
+  const HIELO = {
+    id: 5,
+    caja_id: 1,
+    creado_en: '2026-12-26T15:30:00Z', // 12:30 en Argentina
+    usuario_id: 1,
+    descripcion: 'Hielo',
+    monto: 4000,
+    medio: 'efectivo',
+    anulado: false,
+    anulado_en: null,
+    anulado_por_id: null,
+  }
+  const CON_HIELO = { ...CAJA_ABIERTA, gastos: [HIELO] }
+
+  type Vista = Awaited<ReturnType<typeof montar>>
+
+  function boton(vista: Vista, texto: string) {
+    return vista.findAll('button').find((b) => b.text() === texto)!
+  }
+
+  it('lista los gastos con su hora, su medio y su monto', async () => {
+    simularFetch(respuesta(200, CON_HIELO))
+    const vista = await montar()
+
+    const gasto = vista.get('.gasto')
+    expect(gasto.text()).toContain('12:30')
+    expect(gasto.text()).toContain('Hielo')
+    expect(gasto.text()).toContain('Efectivo')
+    expect(gasto.text()).toContain(formatearPrecio(4000))
+  })
+
+  it('sin gastos, lo dice', async () => {
+    simularFetch(respuesta(200, CAJA_ABIERTA))
+    const vista = await montar()
+
+    expect(vista.text()).toContain('Todavía no hay gastos.')
+  })
+
+  it('cargar un gasto lo manda a la API y actualiza los números', async () => {
+    const fetch = simularFetch(
+      respuesta(200, CAJA_ABIERTA),
+      respuesta(201, { ...HIELO, descripcion: 'Verdulería', medio: 'transferencia' }),
+      respuesta(200, { ...CAJA_ABIERTA, transferencia_esperada: 22000 }),
+    )
+    const vista = await montar()
+
+    await boton(vista, 'Cargar gasto').trigger('click')
+    const [descripcion, monto] = vista.get('dialog').findAll('input:not([type=radio])')
+    await descripcion!.setValue('Verdulería')
+    await monto!.setValue('3.000')
+    await vista.get('dialog input[value=transferencia]').setValue(true)
+    await vista.get('dialog form').trigger('submit')
+    await flushPromises()
+
+    expect(llamada(fetch, 1).cuerpo).toEqual({
+      descripcion: 'Verdulería',
+      monto: 3000,
+      medio: 'transferencia',
+    })
+    expect(vista.find('dialog').exists()).toBe(false)
+    expect(vista.get('tfoot').text()).toContain(formatearPrecio(22000))
+  })
+
+  it('un gasto sin descripción o con un monto mal escrito no se manda', async () => {
+    const fetch = simularFetch(respuesta(200, CAJA_ABIERTA))
+    const vista = await montar()
+
+    await boton(vista, 'Cargar gasto').trigger('click')
+    await vista.get('dialog form').trigger('submit')
+
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(vista.text()).toContain('Escribí en qué se gastó.')
+    expect(vista.text()).toContain('Un monto en pesos')
+  })
+
+  it('anular pide confirmación y después lo marca como anulado', async () => {
+    const anulado = {
+      ...HIELO,
+      anulado: true,
+      anulado_en: '2026-12-26T16:00:00Z',
+      anulado_por_id: 1,
+    }
+    const fetch = simularFetch(
+      respuesta(200, CON_HIELO),
+      respuesta(200, anulado),
+      respuesta(200, { ...CAJA_ABIERTA, gastos: [anulado] }),
+    )
+    const vista = await montar()
+
+    await vista.get('[aria-label="Anular gasto Hielo"]').trigger('click')
+    expect(vista.get('dialog').text()).toContain('¿Anular Hielo')
+    expect(fetch).toHaveBeenCalledTimes(1) // todavía no se anuló nada
+
+    await vista
+      .get('dialog')
+      .findAll('button')
+      .find((b) => b.text() === 'Anular gasto')!
+      .trigger('click')
+    await flushPromises()
+
+    const pedido = llamada(fetch, 1)
+    expect([pedido.metodo, pedido.direccion]).toEqual(['POST', '/api/gastos/5/anular'])
+    expect(vista.get('.gasto').classes()).toContain('gasto--anulado')
+    expect(vista.get('.gasto').text()).toContain('Anulado')
+    expect(vista.find('[aria-label="Anular gasto Hielo"]').exists()).toBe(false)
+  })
+
+  it('si la anulación falla, lo dice sin cerrar la ventana', async () => {
+    simularFetch(respuesta(200, CON_HIELO), errorDeApi(409, 'caja_cerrada', 'La caja ya se cerró.'))
+    const vista = await montar()
+
+    await vista.get('[aria-label="Anular gasto Hielo"]').trigger('click')
+    await vista
+      .get('dialog')
+      .findAll('button')
+      .find((b) => b.text() === 'Anular gasto')!
+      .trigger('click')
+    await flushPromises()
+
+    expect(vista.get('dialog').text()).toContain('La caja ya se cerró.')
   })
 })

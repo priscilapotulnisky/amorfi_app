@@ -51,3 +51,17 @@ export async function consultarCajaAbierta(): Promise<Caja | null> {
 export function abrirCaja(efectivo_inicial: number, transferencia_inicial: number): Promise<Caja> {
   return api.crear<Caja>('/caja', { efectivo_inicial, transferencia_inicial })
 }
+
+/** Anota un gasto en la caja abierta. */
+export function cargarGasto(
+  descripcion: string,
+  monto: number,
+  medio: MedioDePago,
+): Promise<Gasto> {
+  return api.crear<Gasto>('/gastos', { descripcion, monto, medio })
+}
+
+/** Anula un gasto (no se borra: queda marcado). Solo si su caja sigue abierta. */
+export function anularGasto(id: number): Promise<Gasto> {
+  return api.crear<Gasto>(`/gastos/${id}/anular`)
+}

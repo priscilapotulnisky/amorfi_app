@@ -1,23 +1,57 @@
 <script setup lang="ts">
 /*
-  La caja del día: sus números y cuánto debería haber en cada medio. Si no hay ninguna
-  abierta, deja abrirla. La ven y la manejan los dos roles.
-  (Los gastos y el cierre se suman en los próximos pasos.)
+  La caja del día: sus números, cuánto debería haber en cada medio y los gastos (que se
+  cargan y se anulan acá). Si no hay ninguna abierta, deja abrirla. La ven y la manejan
+  los dos roles. (El cierre se suma en el próximo paso.)
 */
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import AperturaDeCaja from '@/componentes/AperturaDeCaja.vue'
 import BaseAviso from '@/componentes/BaseAviso.vue'
 import BaseBoton from '@/componentes/BaseBoton.vue'
 import BaseTarjeta from '@/componentes/BaseTarjeta.vue'
 import ResumenDeCaja from '@/componentes/ResumenDeCaja.vue'
+import VentanaDeConfirmacion from '@/componentes/VentanaDeConfirmacion.vue'
+import VentanaGasto from '@/componentes/VentanaGasto.vue'
 import { ErrorDeApi } from '@/servicios/api'
-import { consultarCajaAbierta, type Caja } from '@/servicios/caja'
-import { formatearFechaYHora } from '@/utilidades/formato'
+import { anularGasto, consultarCajaAbierta, type Caja, type Gasto } from '@/servicios/caja'
+import { formatearFechaYHora, formatearHora, formatearPrecio } from '@/utilidades/formato'
 
 const caja = ref<Caja | null>(null)
 const cargando = ref(true)
 const error = ref('')
+// Las ventanas: cargar un gasto, o confirmar la anulación de uno.
+const cargandoGasto = ref(false)
+const gastoAAnular = ref<Gasto | null>(null)
+
+// Los gastos, del más nuevo al más viejo.
+const gastos = computed(() => [...(caja.value?.gastos ?? [])].reverse())
+
+const TEXTO_DEL_MEDIO = { efectivo: 'Efectivo', transferencia: 'Mercado Pago' } as const
+
+/** Vuelve a pedir la caja sin mostrar "Cargando…" (después de un gasto, para ver los números nuevos). */
+async function refrescar() {
+  try {
+    caja.value = await consultarCajaAbierta()
+  } catch {
+    // Si falla, quedan los números de antes; "Actualizar" deja volver a intentar.
+  }
+}
+
+async function alCargarGasto() {
+  cargandoGasto.value = false
+  await refrescar()
+}
+
+/** La acción que confirma la ventana: anular el gasto elegido. */
+async function anularElElegido() {
+  if (gastoAAnular.value) await anularGasto(gastoAAnular.value.id)
+}
+
+async function alAnularGasto() {
+  gastoAAnular.value = null
+  await refrescar()
+}
 
 async function cargar() {
   cargando.value = true
@@ -55,6 +89,58 @@ onMounted(cargar)
       <ResumenDeCaja :caja="caja" />
       <BaseBoton variante="secundario" @click="cargar">Actualizar</BaseBoton>
     </BaseTarjeta>
+
+    <section v-if="caja && !cargando && !error" class="gastos" aria-labelledby="titulo-gastos">
+      <div class="gastos__encabezado">
+        <h2 id="titulo-gastos" class="caja__subtitulo">Gastos</h2>
+        <BaseBoton @click="cargandoGasto = true">Cargar gasto</BaseBoton>
+      </div>
+
+      <p v-if="!gastos.length" class="caja__estado">Todavía no hay gastos.</p>
+      <ul v-else class="gastos__lista">
+        <li
+          v-for="gasto in gastos"
+          :key="gasto.id"
+          class="gasto"
+          :class="{ 'gasto--anulado': gasto.anulado }"
+        >
+          <span class="gasto__hora">{{ formatearHora(gasto.creado_en) }}</span>
+          <span class="gasto__texto">
+            <span class="gasto__descripcion">{{ gasto.descripcion }}</span>
+            <span class="gasto__medio">
+              {{ TEXTO_DEL_MEDIO[gasto.medio] }}{{ gasto.anulado ? ' · Anulado' : '' }}
+            </span>
+          </span>
+          <span class="gasto__monto">{{ formatearPrecio(gasto.monto) }}</span>
+          <button
+            v-if="!gasto.anulado"
+            type="button"
+            class="gasto__anular"
+            :aria-label="`Anular gasto ${gasto.descripcion}`"
+            @click="gastoAAnular = gasto"
+          >
+            Anular
+          </button>
+        </li>
+      </ul>
+    </section>
+
+    <VentanaGasto v-if="cargandoGasto" @guardado="alCargarGasto" @cerrar="cargandoGasto = false" />
+
+    <VentanaDeConfirmacion
+      v-if="gastoAAnular"
+      titulo="Anular gasto"
+      texto-del-boton="Anular gasto"
+      :accion="anularElElegido"
+      @hecho="alAnularGasto"
+      @cerrar="gastoAAnular = null"
+    >
+      <p>
+        ¿Anular <strong>{{ gastoAAnular.descripcion }}</strong> ({{
+          formatearPrecio(gastoAAnular.monto)
+        }})? Deja de contar en la caja, pero queda registrado.
+      </p>
+    </VentanaDeConfirmacion>
   </div>
 </template>
 
@@ -102,6 +188,91 @@ onMounted(cargar)
 .caja__desde {
   color: var(--texto-suave);
   font-size: var(--tamano-chico);
+}
+
+.gastos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-3);
+}
+
+.gastos__encabezado {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+}
+
+.gastos__lista {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--crema-claro);
+  border-radius: var(--redondeo-grande);
+  box-shadow: var(--sombra);
+  list-style: none;
+}
+
+.gasto {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+  padding: var(--espacio-3) var(--espacio-4);
+}
+
+.gasto + .gasto {
+  border-top: 1px solid var(--crema-borde);
+}
+
+.gasto__hora {
+  color: var(--texto-suave);
+  font-size: var(--tamano-chico);
+  font-variant-numeric: tabular-nums;
+}
+
+.gasto__texto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.gasto__descripcion {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.gasto__medio {
+  color: var(--texto-suave);
+  font-size: var(--tamano-chico);
+}
+
+.gasto__monto {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.gasto__anular {
+  min-height: 2.5rem;
+  padding: 0 var(--espacio-3);
+  background: none;
+  border: 2px solid var(--crema-borde);
+  border-radius: var(--redondeo);
+  font-size: var(--tamano-chico);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gasto__anular:hover {
+  border-color: var(--rojo-fuerte);
+  color: var(--rojo-oscuro);
+}
+
+/* Anulado: queda a la vista (no se borra), pero tachado y en gris. */
+.gasto--anulado .gasto__descripcion,
+.gasto--anulado .gasto__monto {
+  color: var(--texto-suave);
+  text-decoration: line-through;
 }
 
 .caja__tarjeta :deep(.resumen) {
