@@ -63,6 +63,16 @@ class DatosDeVentaNueva(BaseModel):
     nota: TextoSinEspaciosEnLosBordes | None = Field(default=None, max_length=300)
 
 
+class DatosDeCotizacion(BaseModel):
+    """Lo que manda el front para saber cuánto sale un pedido (sin guardarlo)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    medio_de_precios: MedioDePago
+    items: list[ItemNuevo] = Field(min_length=1, max_length=100)
+    descuento: Monto = 0
+
+
 # --- Lo que sale ---
 
 
@@ -108,4 +118,28 @@ class VentaDetalle(BaseModel):
     anulada_en: datetime | None
     anulada_por_id: int | None
     items: list[ItemDetalle]
+    promos_aplicadas: list[PromoAplicadaDetalle]
+
+
+class ItemCotizado(BaseModel):
+    """Un ítem de la cotización: como ItemDetalle, pero sin id (no está guardado)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    tipo: TipoDeItem
+    producto_id: int | None
+    segundo_producto_id: int | None
+    nombre: str
+    cantidad: int
+    precio_unitario: int
+    subtotal: int
+
+
+class CotizacionDetalle(BaseModel):
+    medio_de_precios: MedioDePago
+    subtotal: int
+    descuento_promos: int
+    descuento: int
+    total: int
+    items: list[ItemCotizado]
     promos_aplicadas: list[PromoAplicadaDetalle]

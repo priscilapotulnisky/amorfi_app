@@ -7,6 +7,7 @@ import {
   datosNuevos,
   formularioDesde,
   formularioVacio,
+  leerMonto,
   leerPrecio,
 } from '@/utilidades/productos'
 
@@ -93,5 +94,18 @@ describe('lo que se manda a la API', () => {
 
   it('sin cambios, no hay nada que mandar', () => {
     expect(cambiosRespectoDe(MUZZA, formularioDesde(MUZZA))).toEqual({})
+  })
+})
+
+describe('leerMonto', () => {
+  it('acepta el cero (la caja puede arrancar sin plata)', () => {
+    expect(leerMonto('0')).toBe(0)
+    expect(leerMonto('$ 15.000')).toBe(15000)
+  })
+
+  it('rechaza lo que no es un monto', () => {
+    expect(leerMonto('')).toBeNull()
+    expect(leerMonto('-5')).toBeNull()
+    expect(leerMonto('mil')).toBeNull()
   })
 })

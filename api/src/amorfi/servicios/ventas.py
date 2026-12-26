@@ -1,4 +1,4 @@
-"""Casos de uso de las ventas: registrarlas, consultarlas y anularlas."""
+"""Casos de uso de las ventas: cotizarlas, registrarlas, consultarlas y anularlas."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -264,53 +264,89 @@ def caja_para_vender() -> Caja:
     return caja
 
 
+@dataclass(frozen=True)
+class Cotizacion:
+    """Cuánto sale un pedido, con las promos y el descuento manual ya aplicados."""
+
+    items: list[ItemDeVenta]
+    subtotal: int
+    promos: ResultadoDePromos
+    descuento: int
+    total: int
+
+
+def armar_cotizacion(
+    medio: MedioDePago, pedido: Sequence[ItemPedido], descuento: int
+) -> tuple[Cotizacion, dict[int, Producto]]:
+    """Calcula el pedido con los precios de este momento.
+
+    Devuelve también los productos que nombra (la venta los necesita para el stock).
+    Lanza un ErrorDeVenta si algo no está bien (producto desactivado, descuento mayor
+    que lo que queda, etc.).
+    """
+    if not pedido:
+        raise VentaSinItems()
+
+    disponibles = productos.buscar_varios_por_id(ids_de_productos(pedido))
+    items = [armar_item(item, disponibles, medio) for item in pedido]
+
+    subtotal = sum(item.subtotal for item in items)
+    # Primero las promos (la combinación más barata) y después el descuento manual.
+    resultado = calcular_promos(items, disponibles, promos_disponibles(medio))
+    total = calcular_total(subtotal - resultado.descuento, descuento)
+    return Cotizacion(items, subtotal, resultado, descuento, total), disponibles
+
+
+def cotizar(medio: MedioDePago, pedido: Sequence[ItemPedido], descuento: int = 0) -> Cotizacion:
+    """Cuánto sale un pedido, sin guardar nada: para saber cuánto cobrar antes de vender.
+
+    Usa el mismo cálculo que registrar_venta, así el total es siempre el mismo.
+    No controla el stock ni la caja: eso se controla al registrar la venta.
+    """
+    cotizacion, _ = armar_cotizacion(medio, pedido, descuento)
+    return cotizacion
+
+
 def registrar_venta(datos: DatosDeVenta, usuario_id: int) -> Venta:
     """Arma la venta con los precios de este momento, la controla y la guarda.
 
     Lanza un ErrorDeVenta (con un mensaje claro) si algo no está bien: un producto que
     no existe o está desactivado, un miti miti que no es de pizzas, un descuento mayor
-    que el subtotal, pagos que no suman el total, falta de stock, no hay caja abierta...
+    que el subtotal, pagos que no suman el total, no hay caja abierta...
     En ese caso no se guarda nada. Si todo está bien, la venta queda en la caja abierta
-    y se descuenta el stock de lo vendido.
+    y se descuenta el stock de lo vendido (si no alcanzaba, lo que faltaba se anota como
+    producción hecha en el momento).
     """
     # Primero, sin bloquear, para avisar enseguida si no hay caja.
     if cajas.buscar_abierta() is None:
         raise SinCajaAbierta()
-    if not datos.items:
-        raise VentaSinItems()
 
-    disponibles = productos.buscar_varios_por_id(ids_de_productos(datos.items))
-    items = [armar_item(item, disponibles, datos.medio_de_precios) for item in datos.items]
-
-    subtotal = sum(item.subtotal for item in items)
-    # Primero las promos (la combinación más barata) y después el descuento manual.
-    resultado = calcular_promos(items, disponibles, promos_disponibles(datos.medio_de_precios))
-    total = calcular_total(subtotal - resultado.descuento, datos.descuento)
-    controlar_pagos(total, datos.pagado_efectivo, datos.pagado_transferencia)
+    cotizacion, disponibles = armar_cotizacion(datos.medio_de_precios, datos.items, datos.descuento)
+    controlar_pagos(cotizacion.total, datos.pagado_efectivo, datos.pagado_transferencia)
 
     # La caja y el stock se bloquean al final, justo antes de guardar: así los bloqueos
     # duran lo menos posible. Siempre en el mismo orden: primero la caja, después los
     # productos (para que dos operaciones no queden esperándose entre sí).
     caja = caja_para_vender()
-    unidades = stock.unidades_que_llevan_stock(items, disponibles)
-    stock.reservar(unidades, disponibles)
+    unidades = stock.unidades_que_llevan_stock(cotizacion.items, disponibles)
+    stock.reservar(unidades, usuario_id)
 
     venta = Venta(
         usuario_id=usuario_id,
         caja_id=caja.id,
         medio_de_precios=datos.medio_de_precios,
-        subtotal=subtotal,
-        descuento_promos=resultado.descuento,
+        subtotal=cotizacion.subtotal,
+        descuento_promos=cotizacion.promos.descuento,
         descuento=datos.descuento,
-        total=total,
+        total=cotizacion.total,
         pagado_efectivo=datos.pagado_efectivo,
         pagado_transferencia=datos.pagado_transferencia,
         cliente=texto_opcional(datos.cliente),
         nota=texto_opcional(datos.nota),
-        items=items,
+        items=cotizacion.items,
         promos_aplicadas=[
             PromoAplicada(promo_id=p.id, nombre=p.nombre, veces=p.veces, ahorro=p.ahorro)
-            for p in resultado.aplicadas
+            for p in cotizacion.promos.aplicadas
         ],
     )
     ventas.agregar(venta)
