@@ -115,4 +115,4 @@ Front: 8 Base y login · 9 Catálogo · 10 Ventas · 11 Stock y producción · 1
 
 13 Publicar
 
-**Estado:** Etapas 1 a 6 terminadas (Base, Usuarios y login, Catálogo, Ventas, Promos, Stock y producción). Sigue la etapa 7 (Historial y caja).
+**Estado:** Etapas 1 a 7 terminadas: la API está completa (Base, Usuarios y login, Catálogo, Ventas, Promos, Stock y producción, Historial y caja). Sigue la etapa 8 (Front: Base y login).
