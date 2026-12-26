@@ -10,6 +10,7 @@ from amorfi.repositorios import productos, promos, transaccion
 from amorfi.servicios.catalogo_de_promos import cargar_promos
 from amorfi.servicios.precios import DescuentoInvalido
 from amorfi.servicios.productos import cargar_carta
+from amorfi.servicios.stock import ItemDeProduccion, cargar_produccion, consultar_stock
 from amorfi.servicios.usuarios import crear_usuario
 from amorfi.servicios.ventas import (
     DatosDeVenta,
@@ -26,10 +27,14 @@ TRANSFERENCIA = MedioDePago.TRANSFERENCIA
 
 @pytest.fixture
 def id_usuario(bd: None) -> int:
-    """Carga la carta y las promos reales y crea un empleado; devuelve su id."""
+    """Carga la carta, las promos reales, un empleado y stock de sobra; devuelve su id."""
     cargar_carta(leer_carta())
     cargar_promos(leer_promos())
-    return crear_usuario("empleado", "Empleado", CONTRASENA, Rol.EMPLEADO).id
+    id_empleado = crear_usuario("empleado", "Empleado", CONTRASENA, Rol.EMPLEADO).id
+    cargar_produccion(
+        [ItemDeProduccion(s.producto.id, 100) for s in consultar_stock()], id_empleado
+    )
+    return id_empleado
 
 
 def id_de(nombre: str, categoria: Categoria = Categoria.PIZZA) -> int:

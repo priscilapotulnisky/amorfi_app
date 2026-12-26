@@ -5,6 +5,7 @@ un modelo, se genera una migración con "flask db migrate".
 """
 
 from amorfi.modelos.medio_de_pago import MedioDePago
+from amorfi.modelos.movimiento_de_stock import MovimientoDeStock, TipoDeMovimiento
 from amorfi.modelos.producto import Categoria, Producto
 from amorfi.modelos.promo import ComponenteDePromo, Promo, PromoAplicada
 from amorfi.modelos.sesion_cerrada import SesionCerrada
@@ -16,12 +17,14 @@ __all__ = [
     "ComponenteDePromo",
     "ItemDeVenta",
     "MedioDePago",
+    "MovimientoDeStock",
     "Producto",
     "Promo",
     "PromoAplicada",
     "Rol",
     "SesionCerrada",
     "TipoDeItem",
+    "TipoDeMovimiento",
     "Usuario",
     "Venta",
 ]

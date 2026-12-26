@@ -15,6 +15,7 @@ from amorfi.modelos import (
     Venta,
 )
 from amorfi.repositorios import productos, promos, transaccion, ventas
+from amorfi.servicios import stock
 from amorfi.servicios.precios import (
     ErrorDeVenta,
     calcular_total,
@@ -244,7 +245,8 @@ def registrar_venta(datos: DatosDeVenta, usuario_id: int) -> Venta:
 
     Lanza un ErrorDeVenta (con un mensaje claro) si algo no está bien: un producto que
     no existe o está desactivado, un miti miti que no es de pizzas, un descuento mayor
-    que el subtotal, pagos que no suman el total... En ese caso no se guarda nada.
+    que el subtotal, pagos que no suman el total, falta de stock... En ese caso no se
+    guarda nada. Si todo está bien, descuenta el stock de lo vendido.
     """
     if not datos.items:
         raise VentaSinItems()
@@ -257,6 +259,11 @@ def registrar_venta(datos: DatosDeVenta, usuario_id: int) -> Venta:
     resultado = calcular_promos(items, disponibles, promos_disponibles(datos.medio_de_precios))
     total = calcular_total(subtotal - resultado.descuento, datos.descuento)
     controlar_pagos(total, datos.pagado_efectivo, datos.pagado_transferencia)
+
+    # El stock se controla al final, justo antes de guardar: así el bloqueo de los
+    # productos dura lo menos posible.
+    unidades = stock.unidades_que_llevan_stock(items, disponibles)
+    stock.reservar(unidades, disponibles)
 
     venta = Venta(
         usuario_id=usuario_id,
@@ -276,6 +283,7 @@ def registrar_venta(datos: DatosDeVenta, usuario_id: int) -> Venta:
         ],
     )
     ventas.agregar(venta)
+    stock.descontar_venta(venta.id, unidades, usuario_id)
     transaccion.confirmar()
     return venta
 
@@ -289,9 +297,10 @@ def consultar_venta(id_venta: int) -> Venta:
 
 
 def anular_venta(id_venta: int, usuario_id: int) -> Venta:
-    """Marca la venta como anulada, con quién y cuándo. No se borra nada.
+    """Marca la venta como anulada, con quién y cuándo, y devuelve su stock.
 
-    Una venta anulada no cuenta en la caja. Lanza VentaYaAnulada si ya lo estaba.
+    No se borra nada. Una venta anulada no cuenta en la caja.
+    Lanza VentaYaAnulada si ya lo estaba.
     """
     venta = consultar_venta(id_venta)
     if venta.anulada:
@@ -299,5 +308,6 @@ def anular_venta(id_venta: int, usuario_id: int) -> Venta:
 
     venta.anulada_en = datetime.now(UTC)
     venta.anulada_por_id = usuario_id
+    stock.devolver_venta(venta.id, usuario_id)
     transaccion.confirmar()
     return venta

@@ -16,6 +16,10 @@ class ErrorDeVenta(Exception):
 
     codigo = "venta_invalida"
 
+    def extra(self) -> dict[str, object]:
+        """Datos extra para la respuesta al front (la mayoría de los errores no tiene)."""
+        return {}
+
 
 class DescuentoInvalido(ErrorDeVenta):
     """El descuento es negativo o mayor que el subtotal."""
