@@ -153,3 +153,105 @@ describe('VistaHistorial', () => {
     expect(vista.findAll('.venta')).toHaveLength(1)
   })
 })
+
+describe('VistaHistorial: cajas', () => {
+  const CAJA = {
+    id: 4,
+    abierta: false,
+    abierta_en: '2026-12-26T14:05:00Z', // 11:05 en Argentina
+    abierta_por_id: 1,
+    efectivo_inicial: 10000,
+    transferencia_inicial: 0,
+    cerrada_en: '2026-12-27T01:30:00Z', // 22:30 en Argentina
+    cerrada_por_id: 1,
+    cantidad_de_ventas: 2,
+    ventas_efectivo: 32000,
+    ventas_transferencia: 0,
+    total_vendido: 32000,
+    gastos_efectivo: 4000,
+    gastos_transferencia: 0,
+    efectivo_esperado: 38000,
+    transferencia_esperada: 0,
+    gastos: [
+      {
+        id: 1,
+        caja_id: 4,
+        creado_en: '2026-12-26T15:30:00Z',
+        usuario_id: 1,
+        descripcion: 'Hielo',
+        monto: 4000,
+        medio: 'efectivo',
+        anulado: false,
+        anulado_en: null,
+        anulado_por_id: null,
+      },
+    ],
+  }
+
+  type Vista = Awaited<ReturnType<typeof montar>>
+
+  function boton(vista: Vista, texto: string) {
+    return vista.findAll('button').find((b) => b.text() === texto)!
+  }
+
+  async function irACajas(vista: Vista) {
+    await vista.get('[role=tab]#pestana-cajas').trigger('click')
+    await flushPromises()
+  }
+
+  it('la pestaña Cajas lista las cajas con su horario y lo vendido', async () => {
+    const fetch = simularFetch(
+      respuesta(200, pagina([])),
+      respuesta(200, { resultados: [CAJA], total: 1, pagina: 1, por_pagina: 20 }),
+    )
+    const vista = await montar()
+
+    await irACajas(vista)
+
+    expect(llamada(fetch, 1).direccion).toBe('/api/cajas?pagina=1&por_pagina=20')
+    const fila = vista.get('button.caja')
+    expect(fila.text()).toContain('11:05 a 22:30')
+    expect(fila.text()).toContain('2 ventas')
+    expect(fila.text()).toContain(formatearPrecio(32000))
+  })
+
+  it('al tocar una caja se ven sus números y sus gastos, sin poder anularlos', async () => {
+    simularFetch(
+      respuesta(200, pagina([])),
+      respuesta(200, { resultados: [CAJA], total: 1, pagina: 1, por_pagina: 20 }),
+    )
+    const vista = await montar()
+    await irACajas(vista)
+
+    await vista.get('button.caja').trigger('click')
+
+    const ventana = vista.get('dialog')
+    expect(ventana.get('tfoot').text()).toContain('Al cerrar había')
+    expect(ventana.text()).toContain('Hielo')
+    expect(ventana.find('.gasto__anular').exists()).toBe(false)
+  })
+
+  it('"Ver sus ventas" muestra las ventas de esa caja, y "Ver por día" vuelve', async () => {
+    const fetch = simularFetch(
+      respuesta(200, pagina([])),
+      respuesta(200, { resultados: [CAJA], total: 1, pagina: 1, por_pagina: 20 }),
+      respuesta(200, pagina([venta(1)])),
+      respuesta(200, pagina([])),
+    )
+    const vista = await montar()
+    await irACajas(vista)
+    await vista.get('button.caja').trigger('click')
+
+    await boton(vista, 'Ver sus ventas').trigger('click')
+    await flushPromises()
+
+    expect(llamada(fetch, 2).direccion).toBe('/api/ventas?caja_id=4&pagina=1&por_pagina=50')
+    expect(vista.text()).toContain('Ventas de la caja abierta el')
+    expect(vista.findAll('button.venta')).toHaveLength(1)
+
+    await boton(vista, 'Ver por día').trigger('click')
+    await flushPromises()
+
+    expect(llamada(fetch, 3).direccion).toContain(`desde=${hoyEnArgentina()}`)
+  })
+})

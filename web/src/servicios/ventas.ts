@@ -1,5 +1,5 @@
 /* Pedidos de las ventas a la API. */
-import { api } from './api'
+import { api, type Pagina } from './api'
 import type { MedioDePago } from './caja'
 
 /** Un ítem del pedido, como lo espera la API. */
@@ -87,17 +87,10 @@ export function registrarVenta(datos: DatosDeVenta): Promise<Venta> {
   return api.crear<Venta>('/ventas', datos)
 }
 
-/** Una página de resultados, como las devuelve la API. */
-export interface Pagina<T> {
-  resultados: T[]
-  total: number // cuántos hay en total (en todas las páginas)
-  pagina: number
-  por_pagina: number
-}
-
 export interface FiltrosDeVentas {
   desde?: string // día de Argentina, "AAAA-MM-DD" (incluido)
   hasta?: string // ídem (incluido)
+  caja_id?: number // solo las de esa caja
   pagina?: number
   por_pagina?: number
 }

@@ -1,159 +1,61 @@
 <script setup lang="ts">
 /*
-  El historial de ventas de un día (hoy, por defecto), de la más nueva a la más vieja.
-  Las anuladas se ven tachadas. Si hay muchas, llegan de a páginas con "Ver más".
-  Al tocar una, se abre su detalle (y desde ahí se puede anular). Lo ven los dos roles.
+  El historial, en dos pestañas: las ventas (de un día, o de una caja) y las cajas.
+  Desde una caja, "Ver sus ventas" pasa a la pestaña de ventas filtrada por esa caja.
+  Lo ven los dos roles.
 */
-import { onMounted, ref, watch } from 'vue'
+import { ref } from 'vue'
 
-import BaseAviso from '@/componentes/BaseAviso.vue'
-import BaseBoton from '@/componentes/BaseBoton.vue'
-import BaseCampo from '@/componentes/BaseCampo.vue'
-import VentanaDetalleDeVenta from '@/componentes/VentanaDetalleDeVenta.vue'
-import { ErrorDeApi } from '@/servicios/api'
-import { listarVentas, type Venta } from '@/servicios/ventas'
-import { formatearHora, formatearPrecio } from '@/utilidades/formato'
-import { hoyEnArgentina, resumirItems, textoDelPago } from '@/utilidades/historial'
+import HistorialDeCajas from '@/componentes/HistorialDeCajas.vue'
+import HistorialDeVentas from '@/componentes/HistorialDeVentas.vue'
+import type { Caja } from '@/servicios/caja'
 
-const POR_PAGINA = 50
+type Pestana = 'ventas' | 'cajas'
 
-const dia = ref(hoyEnArgentina())
-const ventas = ref<Venta[]>([])
-const total = ref(0) // cuántas ventas tiene el día (en todas las páginas)
-const pagina = ref(1)
-const cargando = ref(true)
-const cargandoMas = ref(false)
-const error = ref('')
-// La venta que se está mirando en detalle (o null si la ventana está cerrada).
-const elegida = ref<Venta | null>(null)
+const PESTANAS: { pestana: Pestana; texto: string }[] = [
+  { pestana: 'ventas', texto: 'Ventas' },
+  { pestana: 'cajas', texto: 'Cajas' },
+]
 
-/** Al anularla, la venta se reemplaza en la lista (queda tachada) y se cierra el detalle. */
-function alAnular(anulada: Venta) {
-  const indice = ventas.value.findIndex((v) => v.id === anulada.id)
-  if (indice !== -1) ventas.value[indice] = anulada
-  elegida.value = null
+const pestana = ref<Pestana>('ventas')
+// La caja cuyas ventas se están mirando (o null: las ventas se ven por día).
+const cajaFiltrada = ref<Caja | null>(null)
+
+function verVentasDe(caja: Caja) {
+  cajaFiltrada.value = caja
+  pestana.value = 'ventas'
 }
-
-// Cada carga lleva un número: si se cambia de día antes de que llegue la respuesta
-// anterior, esa respuesta se descarta.
-let ultimaCarga = 0
-
-async function pedirPagina(numero: number) {
-  return listarVentas({
-    desde: dia.value,
-    hasta: dia.value,
-    pagina: numero,
-    por_pagina: POR_PAGINA,
-  })
-}
-
-async function cargar() {
-  const carga = ++ultimaCarga
-  cargando.value = true
-  error.value = ''
-  try {
-    const resultado = await pedirPagina(1)
-    if (carga !== ultimaCarga) return
-    ventas.value = resultado.resultados
-    total.value = resultado.total
-    pagina.value = 1
-  } catch (e) {
-    if (carga !== ultimaCarga) return
-    error.value = e instanceof ErrorDeApi ? e.message : 'No se pudo cargar el historial.'
-  } finally {
-    if (carga === ultimaCarga) cargando.value = false
-  }
-}
-
-async function verMas() {
-  const carga = ultimaCarga
-  cargandoMas.value = true
-  try {
-    const resultado = await pedirPagina(pagina.value + 1)
-    if (carga !== ultimaCarga) return
-    ventas.value.push(...resultado.resultados)
-    total.value = resultado.total
-    pagina.value++
-  } catch (e) {
-    error.value = e instanceof ErrorDeApi ? e.message : 'No se pudieron cargar más ventas.'
-  } finally {
-    cargandoMas.value = false
-  }
-}
-
-// Al elegir otro día (y que sea una fecha completa), se carga ese día.
-watch(dia, (nuevo) => {
-  if (nuevo) cargar()
-})
-
-onMounted(cargar)
 </script>
 
 <template>
   <div class="historial">
     <h1 class="historial__titulo">Historial</h1>
 
-    <div class="historial__filtros">
-      <BaseCampo v-model="dia" etiqueta="Día" tipo="date" />
-      <BaseBoton
-        v-if="dia !== hoyEnArgentina()"
-        variante="secundario"
-        @click="dia = hoyEnArgentina()"
+    <div class="pestanas" role="tablist" aria-label="Qué ver">
+      <button
+        v-for="opcion in PESTANAS"
+        :id="`pestana-${opcion.pestana}`"
+        :key="opcion.pestana"
+        type="button"
+        role="tab"
+        class="pestanas__opcion"
+        :class="{ 'pestanas__opcion--elegida': pestana === opcion.pestana }"
+        :aria-selected="pestana === opcion.pestana"
+        aria-controls="panel-del-historial"
+        @click="pestana = opcion.pestana"
       >
-        Hoy
-      </BaseBoton>
+        {{ opcion.texto }}
+      </button>
     </div>
 
-    <p v-if="cargando" class="historial__estado" role="status">Cargando las ventas…</p>
-
-    <div v-else-if="error && !ventas.length" class="historial__error">
-      <BaseAviso tipo="error">{{ error }}</BaseAviso>
-      <BaseBoton variante="secundario" @click="cargar">Reintentar</BaseBoton>
+    <div id="panel-del-historial" role="tabpanel" :aria-labelledby="`pestana-${pestana}`">
+      <HistorialDeVentas
+        v-if="pestana === 'ventas'"
+        :caja="cajaFiltrada"
+        @quitar-caja="cajaFiltrada = null"
+      />
+      <HistorialDeCajas v-else @ver-ventas="verVentasDe" />
     </div>
-
-    <p v-else-if="!ventas.length" class="historial__estado">No hay ventas ese día.</p>
-
-    <template v-else>
-      <p class="historial__cuenta">{{ total }} {{ total === 1 ? 'venta' : 'ventas' }}</p>
-
-      <ul class="historial__lista">
-        <li v-for="venta in ventas" :key="venta.id">
-          <button
-            type="button"
-            class="venta"
-            :class="{ 'venta--anulada': venta.anulada }"
-            @click="elegida = venta"
-          >
-            <span class="venta__hora">{{ formatearHora(venta.creada_en) }}</span>
-            <span class="venta__texto">
-              <span class="venta__items">{{ resumirItems(venta) }}</span>
-              <span class="venta__datos">
-                {{ textoDelPago(venta) }}{{ venta.cliente ? ` · ${venta.cliente}` : ''
-                }}{{ venta.anulada ? ' · Anulada' : '' }}
-              </span>
-            </span>
-            <span class="venta__total">{{ formatearPrecio(venta.total) }}</span>
-          </button>
-        </li>
-      </ul>
-
-      <BaseAviso v-if="error" tipo="error">{{ error }}</BaseAviso>
-      <BaseBoton
-        v-if="ventas.length < total"
-        variante="secundario"
-        :cargando="cargandoMas"
-        @click="verMas"
-      >
-        Ver más ({{ total - ventas.length }})
-      </BaseBoton>
-    </template>
-
-    <VentanaDetalleDeVenta
-      v-if="elegida"
-      :venta="elegida"
-      @anulada="alAnular"
-      @cerrar="elegida = null"
-    />
   </div>
 </template>
 
@@ -169,89 +71,30 @@ onMounted(cargar)
   font-size: var(--tamano-titulo);
 }
 
-.historial__filtros {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--espacio-3);
+.pestanas {
+  display: inline-grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  align-self: flex-start;
+  padding: var(--espacio-1);
+  background: var(--crema);
+  border-radius: var(--redondeo);
 }
 
-.historial__estado,
-.historial__cuenta {
-  color: var(--texto-suave);
-}
-
-.historial__error {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--espacio-3);
-}
-
-.historial__lista {
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  background: var(--crema-claro);
-  border-radius: var(--redondeo-grande);
-  box-shadow: var(--sombra);
-  list-style: none;
-}
-
-.venta {
-  display: flex;
-  align-items: center;
-  gap: var(--espacio-3);
-  width: 100%;
-  padding: var(--espacio-3) var(--espacio-4);
+.pestanas__opcion {
+  min-height: 2.5rem;
+  padding: 0 var(--espacio-5);
   background: none;
   border: none;
-  color: var(--texto);
-  text-align: left;
+  border-radius: calc(var(--redondeo) - 2px);
+  color: var(--texto-suave);
+  font-weight: 600;
   cursor: pointer;
 }
 
-.venta:hover {
-  background: var(--crema);
-}
-
-li + li .venta {
-  border-top: 1px solid var(--crema-borde);
-}
-
-.venta__hora {
-  color: var(--texto-suave);
-  font-size: var(--tamano-chico);
-  font-variant-numeric: tabular-nums;
-}
-
-.venta__texto {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.venta__items {
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.venta__datos {
-  color: var(--texto-suave);
-  font-size: var(--tamano-chico);
-}
-
-.venta__total {
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-/* Anulada: queda a la vista (no se borra), pero tachada y en gris. */
-.venta--anulada .venta__items,
-.venta--anulada .venta__total {
-  color: var(--texto-suave);
-  text-decoration: line-through;
+.pestanas__opcion--elegida {
+  background: var(--crema-claro);
+  box-shadow: var(--sombra);
+  color: var(--texto);
 }
 </style>

@@ -131,7 +131,7 @@ describe('VistaCaja: gastos', () => {
     simularFetch(respuesta(200, CAJA_ABIERTA))
     const vista = await montar()
 
-    expect(vista.text()).toContain('Todavía no hay gastos.')
+    expect(vista.text()).toContain('No hay gastos.')
   })
 
   it('cargar un gasto lo manda a la API y actualiza los números', async () => {

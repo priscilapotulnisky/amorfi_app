@@ -4,12 +4,13 @@
   cargan y se anulan acá). Si no hay ninguna abierta, deja abrirla. La ven y la manejan
   los dos roles. Al cerrarla, muestra la foto del cierre y deja abrir la siguiente.
 */
-import { computed, onMounted, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 
 import AperturaDeCaja from '@/componentes/AperturaDeCaja.vue'
 import BaseAviso from '@/componentes/BaseAviso.vue'
 import BaseBoton from '@/componentes/BaseBoton.vue'
 import BaseTarjeta from '@/componentes/BaseTarjeta.vue'
+import ListaDeGastos from '@/componentes/ListaDeGastos.vue'
 import ResumenDeCaja from '@/componentes/ResumenDeCaja.vue'
 import VentanaDeConfirmacion from '@/componentes/VentanaDeConfirmacion.vue'
 import VentanaGasto from '@/componentes/VentanaGasto.vue'
@@ -33,11 +34,6 @@ const confirmandoCierre = ref(false)
 // La caja que se acaba de cerrar (su foto), hasta que se abre la siguiente.
 const cerrada = ref<Caja | null>(null)
 const abriendoOtra = ref(false)
-
-// Los gastos, del más nuevo al más viejo.
-const gastos = computed(() => [...(caja.value?.gastos ?? [])].reverse())
-
-const TEXTO_DEL_MEDIO = { efectivo: 'Efectivo', transferencia: 'Mercado Pago' } as const
 
 /** Vuelve a pedir la caja sin mostrar "Cargando…" (después de un gasto, para ver los números nuevos). */
 async function refrescar() {
@@ -150,33 +146,7 @@ onMounted(cargar)
         <BaseBoton @click="cargandoGasto = true">Cargar gasto</BaseBoton>
       </div>
 
-      <p v-if="!gastos.length" class="caja__estado">Todavía no hay gastos.</p>
-      <ul v-else class="gastos__lista">
-        <li
-          v-for="gasto in gastos"
-          :key="gasto.id"
-          class="gasto"
-          :class="{ 'gasto--anulado': gasto.anulado }"
-        >
-          <span class="gasto__hora">{{ formatearHora(gasto.creado_en) }}</span>
-          <span class="gasto__texto">
-            <span class="gasto__descripcion">{{ gasto.descripcion }}</span>
-            <span class="gasto__medio">
-              {{ TEXTO_DEL_MEDIO[gasto.medio] }}{{ gasto.anulado ? ' · Anulado' : '' }}
-            </span>
-          </span>
-          <span class="gasto__monto">{{ formatearPrecio(gasto.monto) }}</span>
-          <button
-            v-if="!gasto.anulado"
-            type="button"
-            class="gasto__anular"
-            :aria-label="`Anular gasto ${gasto.descripcion}`"
-            @click="gastoAAnular = gasto"
-          >
-            Anular
-          </button>
-        </li>
-      </ul>
+      <ListaDeGastos :gastos="caja.gastos" anulables @anular="gastoAAnular = $event" />
     </section>
 
     <VentanaGasto v-if="cargandoGasto" @guardado="alCargarGasto" @cerrar="cargandoGasto = false" />
@@ -269,84 +239,6 @@ onMounted(cargar)
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--espacio-3);
-}
-
-.gastos__lista {
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  background: var(--crema-claro);
-  border-radius: var(--redondeo-grande);
-  box-shadow: var(--sombra);
-  list-style: none;
-}
-
-.gasto {
-  display: flex;
-  align-items: center;
-  gap: var(--espacio-3);
-  padding: var(--espacio-3) var(--espacio-4);
-}
-
-.gasto + .gasto {
-  border-top: 1px solid var(--crema-borde);
-}
-
-.gasto__hora {
-  color: var(--texto-suave);
-  font-size: var(--tamano-chico);
-  font-variant-numeric: tabular-nums;
-}
-
-.gasto__texto {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.gasto__descripcion {
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.gasto__medio {
-  color: var(--texto-suave);
-  font-size: var(--tamano-chico);
-}
-
-.gasto__monto {
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.gasto__anular {
-  min-height: 2.5rem;
-  padding: 0 var(--espacio-3);
-  background: none;
-  border: 2px solid var(--crema-borde);
-  border-radius: var(--redondeo);
-  font-size: var(--tamano-chico);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.gasto__anular:hover {
-  border-color: var(--rojo-fuerte);
-  color: var(--rojo-oscuro);
-}
-
-/* Anulado: queda a la vista (no se borra), pero tachado y en gris. */
-.gasto--anulado .gasto__descripcion,
-.gasto--anulado .gasto__monto {
-  color: var(--texto-suave);
-  text-decoration: line-through;
-}
-
-.caja__acciones {
-  display: flex;
-  flex-wrap: wrap;
   gap: var(--espacio-3);
 }
 

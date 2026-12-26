@@ -139,3 +139,11 @@ export async function cerrarSesionEnLaApi(): Promise<void> {
   const respuesta = await enviar('DELETE', '/sesion', undefined, 'csrf_refresh_token')
   await leer<void>(respuesta)
 }
+
+/** Una página de resultados, como las devuelve la API en los listados largos. */
+export interface Pagina<T> {
+  resultados: T[]
+  total: number // cuántos hay en total (en todas las páginas)
+  pagina: number
+  por_pagina: number
+}
