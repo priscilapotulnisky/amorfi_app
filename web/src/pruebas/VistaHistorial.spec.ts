@@ -60,7 +60,7 @@ async function montar() {
 
 describe('VistaHistorial', () => {
   it('pide las ventas de hoy y las muestra', async () => {
-    const fetch = simularFetch(respuesta(200, pagina([venta(2, { cliente: 'Juan' }), venta(1)])))
+    const fetch = simularFetch(respuesta(200, pagina([venta(1, { cliente: 'Juan' }), venta(2)])))
     const vista = await montar()
 
     const hoy = hoyEnArgentina()
@@ -73,6 +73,8 @@ describe('VistaHistorial', () => {
     expect(primera.text()).toContain('2 Muzzarella')
     expect(primera.text()).toContain('Efectivo · Juan')
     expect(primera.text()).toContain(formatearPrecio(16000))
+    // Numeradas en el orden en que llegan, la primera arriba.
+    expect(vista.findAll('.venta__numero').map((n) => n.text())).toEqual(['1', '2'])
   })
 
   it('las anuladas se marcan', async () => {
@@ -96,8 +98,8 @@ describe('VistaHistorial', () => {
 
   it('"Ver más" trae la página siguiente y la suma a la lista', async () => {
     const fetch = simularFetch(
-      respuesta(200, pagina([venta(3), venta(2)], 3)),
-      respuesta(200, pagina([venta(1)], 3, 2)),
+      respuesta(200, pagina([venta(1), venta(2)], 3)),
+      respuesta(200, pagina([venta(3)], 3, 2)),
     )
     const vista = await montar()
     expect(vista.findAll('.venta')).toHaveLength(2)
@@ -110,6 +112,8 @@ describe('VistaHistorial', () => {
 
     expect(llamada(fetch, 1).direccion).toContain('pagina=2')
     expect(vista.findAll('.venta')).toHaveLength(3)
+    // La numeración sigue en la página siguiente.
+    expect(vista.findAll('.venta__numero').map((n) => n.text())).toEqual(['1', '2', '3'])
     expect(vista.text()).not.toContain('Ver más')
   })
 

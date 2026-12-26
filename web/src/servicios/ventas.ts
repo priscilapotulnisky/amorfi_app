@@ -95,7 +95,7 @@ export interface FiltrosDeVentas {
   por_pagina?: number
 }
 
-/** Las ventas (también las anuladas), de la más nueva a la más vieja, de a páginas. */
+/** Las ventas (también las anuladas), en orden de llegada (la más vieja primero), de a páginas. */
 export function listarVentas(filtros: FiltrosDeVentas = {}): Promise<Pagina<Venta>> {
   const parametros = new URLSearchParams()
   for (const [clave, valor] of Object.entries(filtros)) {

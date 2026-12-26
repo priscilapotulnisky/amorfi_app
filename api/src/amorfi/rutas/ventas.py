@@ -109,7 +109,7 @@ def registrar_venta() -> tuple[Response, int]:
 @ventas.get("/ventas")
 @requiere_rol(*LOS_DOS_ROLES)
 def listar_ventas() -> Response:
-    """El historial: las ventas de la más nueva a la más vieja, de a páginas.
+    """El historial: las ventas en orden de llegada (la más vieja primero), de a páginas.
 
     Filtros opcionales: desde y hasta (días, incluidos), caja_id e incluir_anuladas.
     """

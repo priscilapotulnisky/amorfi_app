@@ -44,13 +44,13 @@ def ids_de(ventas: Any) -> list[int]:
 # --- Ventas (servicio) ---
 
 
-def test_de_la_mas_nueva_a_la_mas_vieja(ids: dict[str, int]) -> None:
+def test_en_orden_de_llegada(ids: dict[str, int]) -> None:
     abrir_caja(0, 0, ids["usuario"])
     ventas = [vender(ids) for _ in range(3)]
 
     pagina = listar_ventas(FiltrosDeVentas())
 
-    assert ids_de(pagina.elementos) == ids_de(reversed(ventas))
+    assert ids_de(pagina.elementos) == ids_de(ventas)
     assert pagina.total == 3
 
 
@@ -61,8 +61,8 @@ def test_de_a_paginas(ids: dict[str, int]) -> None:
     segunda = listar_ventas(FiltrosDeVentas(pagina=2, por_pagina=2))
     tercera = listar_ventas(FiltrosDeVentas(pagina=3, por_pagina=2))
 
-    assert ids_de(segunda.elementos) == [ventas[2].id, ventas[1].id]
-    assert ids_de(tercera.elementos) == [ventas[0].id]
+    assert ids_de(segunda.elementos) == [ventas[2].id, ventas[3].id]
+    assert ids_de(tercera.elementos) == [ventas[4].id]
     assert segunda.total == 5
 
 
@@ -82,7 +82,7 @@ def test_las_fechas_son_dias_de_argentina(ids: dict[str, int]) -> None:
 
     assert entre("2026-12-10", "2026-12-10") == [del_10.id]
     assert entre("2026-12-11", "2026-12-11") == [del_11.id]
-    assert entre("2026-12-10", "2026-12-12") == [del_11.id, del_10.id]
+    assert entre("2026-12-10", "2026-12-12") == [del_10.id, del_11.id]
 
 
 def test_filtrar_por_caja(ids: dict[str, int]) -> None:
@@ -106,7 +106,7 @@ def test_las_anuladas_se_muestran_salvo_que_se_pida(ids: dict[str, int]) -> None
     todas = listar_ventas(FiltrosDeVentas())
     vigentes = listar_ventas(FiltrosDeVentas(incluir_anuladas=False))
 
-    assert ids_de(todas.elementos) == [anulada.id, vigente.id]
+    assert ids_de(todas.elementos) == [vigente.id, anulada.id]
     assert ids_de(vigentes.elementos) == [vigente.id]
 
 

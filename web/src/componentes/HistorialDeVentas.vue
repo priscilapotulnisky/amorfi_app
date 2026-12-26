@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
- * Las ventas de un día (hoy, por defecto) o de una caja, de la más nueva a la más vieja.
- * Las anuladas se ven tachadas. Si hay muchas, llegan de a páginas con "Ver más".
+ * Las ventas de un día (hoy, por defecto) o de una caja, en orden de llegada y numeradas
+ * (1, 2, 3…) para ver rápido cuántas van. Las anuladas se ven tachadas y conservan su
+ * número, así los de las demás no se corren. Si hay muchas, llegan de a páginas con "Ver más".
  * Al tocar una, se abre su detalle (y desde ahí se puede anular).
  */
 import { onMounted, ref, watch } from 'vue'
@@ -131,13 +132,14 @@ onMounted(cargar)
       <p class="historial__cuenta">{{ total }} {{ total === 1 ? 'venta' : 'ventas' }}</p>
 
       <ul class="historial__lista">
-        <li v-for="venta in ventas" :key="venta.id">
+        <li v-for="(venta, indice) in ventas" :key="venta.id">
           <button
             type="button"
             class="venta"
             :class="{ 'venta--anulada': venta.anulada }"
             @click="elegida = venta"
           >
+            <span class="venta__numero">{{ indice + 1 }}</span>
             <span class="venta__hora">{{ formatearHora(venta.creada_en) }}</span>
             <span class="venta__texto">
               <span class="venta__items">{{ resumirItems(venta) }}</span>
@@ -230,6 +232,26 @@ onMounted(cargar)
 
 li + li .venta {
   border-top: 1px solid var(--crema-borde);
+}
+
+.venta__numero {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.25rem;
+  height: 2.25rem;
+  padding: 0 var(--espacio-1);
+  border-radius: 999px;
+  background: var(--rojo-suave);
+  color: var(--rojo-oscuro);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.venta--anulada .venta__numero {
+  background: var(--crema);
+  color: var(--texto-suave);
 }
 
 .venta__hora {

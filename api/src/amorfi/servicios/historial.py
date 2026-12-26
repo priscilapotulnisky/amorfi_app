@@ -49,7 +49,8 @@ def limites(desde: date | None, hasta: date | None) -> tuple[datetime | None, da
 
 
 def listar_ventas(filtros: FiltrosDeVentas) -> Pagina[Venta]:
-    """Las ventas que cumplen los filtros, de la más nueva a la más vieja, de a páginas.
+    """Las ventas que cumplen los filtros, en orden de llegada (la más vieja primero), de a
+    páginas.
 
     Las fechas son días de Argentina: "hasta" incluye todo ese día.
     """

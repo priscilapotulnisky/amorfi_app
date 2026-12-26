@@ -68,7 +68,7 @@ def listar(
     salteo: int,
     limite: int,
 ) -> tuple[list[Venta], int]:
-    """Una página de ventas, de la más nueva a la más vieja, y cuántas hay en total.
+    """Una página de ventas, en orden de llegada (la más vieja primero), y cuántas hay.
 
     desde incluido, hasta excluido. Trae los ítems y las promos de todas juntas (sin una
     consulta por venta).
@@ -87,7 +87,7 @@ def listar(
     consulta = (
         select(Venta)
         .where(*condiciones)
-        .order_by(Venta.creada_en.desc(), Venta.id.desc())
+        .order_by(Venta.creada_en, Venta.id)
         .offset(salteo)
         .limit(limite)
         .options(selectinload(Venta.items), selectinload(Venta.promos_aplicadas))
