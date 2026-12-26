@@ -32,3 +32,15 @@ export function textoDelPago(venta: Venta): string {
   if (venta.pagado_efectivo && venta.pagado_transferencia) return 'Dividido'
   return venta.pagado_transferencia ? 'Mercado Pago' : 'Efectivo'
 }
+
+/** El primer día del mes de una fecha "AAAA-MM-DD". */
+export function primerDiaDelMes(dia: string): string {
+  return `${dia.slice(0, 8)}01`
+}
+
+const UNIDADES = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 })
+
+/** Unidades vendidas: enteras, o con ",5" por el miti miti (ej.: "3,5"). */
+export function formatearUnidades(unidades: number): string {
+  return UNIDADES.format(unidades)
+}

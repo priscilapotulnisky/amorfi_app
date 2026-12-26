@@ -101,4 +101,9 @@ describe('opciones del menú', () => {
       'carta',
     ])
   })
+
+  it('el administrador además ve el Resumen', () => {
+    expect(opcionesPara(true).map((o) => o.nombre)).toContain('resumen')
+    expect(opcionesPara(false).map((o) => o.nombre)).not.toContain('resumen')
+  })
 })

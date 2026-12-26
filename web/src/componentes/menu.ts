@@ -18,6 +18,7 @@ export const OPCIONES_DEL_MENU: OpcionDelMenu[] = [
   { nombre: 'caja', texto: 'Caja', icono: 'caja' },
   { nombre: 'historial', texto: 'Historial', icono: 'historial' },
   { nombre: 'carta', texto: 'Carta', icono: 'carta' },
+  { nombre: 'resumen', texto: 'Resumen', icono: 'resumen', soloAdministrador: true },
 ]
 
 /** Las opciones que ve cada rol (de la lista indicada, o de la del menú). */

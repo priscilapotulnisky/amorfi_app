@@ -6,6 +6,7 @@ import PlantillaApp from '@/componentes/PlantillaApp.vue'
 declare module 'vue-router' {
   interface RouteMeta {
     publica?: boolean // se puede ver sin haber entrado (el login)
+    soloAdministrador?: boolean // el empleado no entra (va al inicio)
   }
 }
 
@@ -50,6 +51,12 @@ export function crearRouter(historial: RouterHistory = createWebHistory(import.m
             component: () => import('@/vistas/VistaHistorial.vue'),
           },
           {
+            path: 'resumen',
+            name: 'resumen',
+            component: () => import('@/vistas/VistaResumen.vue'),
+            meta: { soloAdministrador: true },
+          },
+          {
             path: 'carta',
             name: 'carta',
             component: () => import('@/vistas/VistaCarta.vue'),
@@ -83,6 +90,9 @@ export function crearRouter(historial: RouterHistory = createWebHistory(import.m
       return { name: 'login', query: destino.fullPath === '/' ? {} : { volver: destino.fullPath } }
     }
     if (destino.name === 'login' && sesion.entro) {
+      return { name: 'inicio' }
+    }
+    if (destino.meta.soloAdministrador && !sesion.esAdministrador) {
       return { name: 'inicio' }
     }
   })
