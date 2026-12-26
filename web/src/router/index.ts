@@ -57,6 +57,12 @@ export function crearRouter(historial: RouterHistory = createWebHistory(import.m
             meta: { soloAdministrador: true },
           },
           {
+            path: 'usuarios',
+            name: 'usuarios',
+            component: () => import('@/vistas/VistaUsuarios.vue'),
+            meta: { soloAdministrador: true },
+          },
+          {
             path: 'carta',
             name: 'carta',
             component: () => import('@/vistas/VistaCarta.vue'),

@@ -102,8 +102,11 @@ describe('opciones del menú', () => {
     ])
   })
 
-  it('el administrador además ve el Resumen', () => {
-    expect(opcionesPara(true).map((o) => o.nombre)).toContain('resumen')
+  it('el administrador además ve el Resumen y los Usuarios', () => {
+    expect(opcionesPara(true).map((o) => o.nombre)).toEqual(
+      expect.arrayContaining(['resumen', 'usuarios']),
+    )
     expect(opcionesPara(false).map((o) => o.nombre)).not.toContain('resumen')
+    expect(opcionesPara(false).map((o) => o.nombre)).not.toContain('usuarios')
   })
 })
