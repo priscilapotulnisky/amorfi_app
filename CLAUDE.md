@@ -92,8 +92,12 @@ rutas → servicios → repositorios → modelos
 - Categoría "otro" para productos fijos fuera de la carta (bebidas, etc.).
 - Producto libre con precio manual (adicionales, viandas, baño, etc.). Lo carga cualquier empleado;
   no va al catálogo, no entra en promos ni descuenta stock.
-- Cada venta se cobra con los precios de efectivo o de transferencia (lo elige el empleado).
-  El pago puede dividirse entre efectivo y transferencia: las dos partes suman el total.
+- Cada venta se cobra con los precios de efectivo, de transferencia o de crédito (lo elige el
+  empleado). El pago puede dividirse entre efectivo y transferencia: las partes suman el total.
+- Crédito (tarjeta): precio de transferencia + 10%, redondeado al peso, para todo el pedido
+  (productos, miti miti, ítems libres y promos; la docena no). Se puede pagar una parte en efectivo
+  y/o transferencia y el resto con crédito, todo a precio de crédito; algo tiene que ir con crédito.
+  En la caja, lo cobrado con crédito suma a Mercado Pago.
 - Descuento manual en pesos (cualquier empleado), nunca mayor que el subtotal.
 - Venta: cliente y nota opcionales. Cada ítem guarda su nombre y el precio cobrado
   (si después cambia un precio, las ventas hechas no cambian).

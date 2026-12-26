@@ -10,12 +10,18 @@ import BaseAviso from '@/componentes/BaseAviso.vue'
 import BaseBoton from '@/componentes/BaseBoton.vue'
 import BaseVentana from '@/componentes/BaseVentana.vue'
 import { ErrorDeApi } from '@/servicios/api'
-import { anularVenta, type Venta } from '@/servicios/ventas'
+import { anularVenta, type MedioDePrecios, type Venta } from '@/servicios/ventas'
 import { nombreConForma } from '@/utilidades/carta'
 import { formatearFechaYHora, formatearPrecio } from '@/utilidades/formato'
 
 const props = defineProps<{ venta: Venta }>()
 const emit = defineEmits<{ anulada: [venta: Venta]; cerrar: [] }>()
+
+const PRECIOS_DE: Record<MedioDePrecios, string> = {
+  efectivo: 'efectivo',
+  transferencia: 'transferencia',
+  credito: 'crédito',
+}
 
 const confirmando = ref(false)
 const anulando = ref(false)
@@ -100,10 +106,14 @@ async function anular() {
           <dt>Pagó por Mercado Pago</dt>
           <dd>{{ formatearPrecio(venta.pagado_transferencia) }}</dd>
         </div>
+        <div v-if="venta.pagado_credito" class="detalle__fila detalle__fila--pago">
+          <dt>Pagó con crédito</dt>
+          <dd>{{ formatearPrecio(venta.pagado_credito) }}</dd>
+        </div>
       </dl>
 
       <p class="detalle__nota">
-        Precios de {{ venta.medio_de_precios === 'efectivo' ? 'efectivo' : 'transferencia' }}
+        Precios de {{ PRECIOS_DE[venta.medio_de_precios] }}
         <template v-if="venta.cliente"> · Cliente: {{ venta.cliente }}</template>
       </p>
       <p v-if="venta.nota" class="detalle__nota">Nota: {{ venta.nota }}</p>

@@ -29,6 +29,7 @@ export interface Caja {
   cantidad_de_ventas: number
   ventas_efectivo: number
   ventas_transferencia: number
+  ventas_credito: number // entra a Mercado Pago (ya suma en transferencia_esperada)
   total_vendido: number
   gastos_efectivo: number
   gastos_transferencia: number

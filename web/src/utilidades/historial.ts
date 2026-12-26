@@ -30,10 +30,15 @@ export function resumirItems(venta: Venta): string {
   return resto > 0 ? `${mostrados} y ${resto} más` : mostrados
 }
 
-/** Cómo se pagó: un solo medio, o "Dividido" si fue parte y parte. */
+/** Cómo se pagó: un solo medio, o "Dividido" si fue en partes. */
 export function textoDelPago(venta: Venta): string {
-  if (venta.pagado_efectivo && venta.pagado_transferencia) return 'Dividido'
-  return venta.pagado_transferencia ? 'Mercado Pago' : 'Efectivo'
+  const medios = [
+    { monto: venta.pagado_efectivo, texto: 'Efectivo' },
+    { monto: venta.pagado_transferencia, texto: 'Mercado Pago' },
+    { monto: venta.pagado_credito, texto: 'Crédito' },
+  ].filter((medio) => medio.monto > 0)
+  if (medios.length > 1) return 'Dividido'
+  return medios[0]?.texto ?? 'Efectivo' // una venta de $0 (todo descontado): efectivo
 }
 
 /** El primer día del mes de una fecha "AAAA-MM-DD". */

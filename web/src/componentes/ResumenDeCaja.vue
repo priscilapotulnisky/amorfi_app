@@ -2,6 +2,7 @@
 /**
  * Los números de una caja, en cada medio: con cuánto arrancó, cuánto se vendió, cuánto
  * se gastó y cuánto debería haber. Sirve para la caja abierta y para las ya cerradas.
+ * Lo cobrado con crédito entra a Mercado Pago: va sumado ahí, y abajo se aclara cuánto fue.
  */
 import { computed } from 'vue'
 
@@ -19,7 +20,7 @@ const filas = computed(() => [
   {
     nombre: 'Ventas',
     efectivo: props.caja.ventas_efectivo,
-    transferencia: props.caja.ventas_transferencia,
+    transferencia: props.caja.ventas_transferencia + props.caja.ventas_credito,
     signo: '+',
   },
   {
@@ -59,6 +60,11 @@ const filas = computed(() => [
         </tr>
       </tfoot>
     </table>
+
+    <p v-if="caja.ventas_credito" class="resumen__credito">
+      Mercado Pago incluye <strong>{{ formatearPrecio(caja.ventas_credito) }}</strong> cobrados con
+      crédito.
+    </p>
 
     <p class="resumen__ventas">
       {{ caja.cantidad_de_ventas }} {{ caja.cantidad_de_ventas === 1 ? 'venta' : 'ventas' }} · total
@@ -108,8 +114,13 @@ const filas = computed(() => [
   font-weight: 700;
 }
 
-.resumen__ventas {
+.resumen__ventas,
+.resumen__credito {
   color: var(--texto-suave);
+}
+
+.resumen__credito {
+  font-size: var(--tamano-chico);
 }
 
 .resumen__oculto {

@@ -20,6 +20,7 @@ const CAJA_ABIERTA = {
   cantidad_de_ventas: 3,
   ventas_efectivo: 30000,
   ventas_transferencia: 20000,
+  ventas_credito: 0,
   total_vendido: 50000,
   gastos_efectivo: 4000,
   gastos_transferencia: 0,

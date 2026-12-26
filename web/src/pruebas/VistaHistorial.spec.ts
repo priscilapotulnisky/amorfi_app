@@ -173,6 +173,7 @@ describe('VistaHistorial: cajas', () => {
     cantidad_de_ventas: 2,
     ventas_efectivo: 32000,
     ventas_transferencia: 0,
+    ventas_credito: 0,
     total_vendido: 32000,
     gastos_efectivo: 4000,
     gastos_transferencia: 0,

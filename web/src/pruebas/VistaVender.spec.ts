@@ -21,6 +21,7 @@ const CAJA = {
   cantidad_de_ventas: 0,
   ventas_efectivo: 0,
   ventas_transferencia: 0,
+  ventas_credito: 0,
   total_vendido: 0,
   gastos_efectivo: 0,
   gastos_transferencia: 0,

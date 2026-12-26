@@ -123,6 +123,20 @@ describe('VentanaDetalleDeVenta', () => {
     expect(vista.emitted('anulada')).toBeUndefined()
   })
 
+  it('con crédito, dice cuánto se pagó con crédito y con qué precios', () => {
+    const vista = montar({
+      ...VENTA,
+      medio_de_precios: 'credito',
+      pagado_efectivo: 2000,
+      pagado_transferencia: 0,
+      pagado_credito: 20000,
+    })
+
+    expect(vista.text()).toContain(`Pagó con crédito${formatearPrecio(20000)}`)
+    expect(vista.text()).toContain('Precios de crédito')
+    expect(vista.text()).not.toContain('Pagó por Mercado Pago')
+  })
+
   it('una venta anulada lo dice y no ofrece anularla', () => {
     const vista = montar({ ...VENTA, anulada: true, anulada_en: '2026-12-26T23:50:00Z' })
 

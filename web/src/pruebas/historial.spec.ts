@@ -77,4 +77,9 @@ describe('textoDelPago', () => {
       'Dividido',
     )
   })
+
+  it('con crédito: "Crédito", o "Dividido" si fue parte y parte', () => {
+    expect(textoDelPago(venta({ pagado_efectivo: 0, pagado_credito: 1100 }))).toBe('Crédito')
+    expect(textoDelPago(venta({ pagado_efectivo: 500, pagado_credito: 600 }))).toBe('Dividido')
+  })
 })

@@ -18,6 +18,7 @@ const CAJA_ABIERTA = {
   cantidad_de_ventas: 3,
   ventas_efectivo: 30000,
   ventas_transferencia: 20000,
+  ventas_credito: 0,
   total_vendido: 50000,
   gastos_efectivo: 4000,
   gastos_transferencia: 0,
@@ -61,6 +62,28 @@ describe('VistaCaja', () => {
     expect(vista.text()).toContain('3 ventas')
     expect(vista.text()).toContain('desde')
     expect(vista.text()).toContain('11:05')
+  })
+
+  it('lo cobrado con crédito va sumado en Mercado Pago, y se aclara cuánto fue', async () => {
+    simularFetch(
+      respuesta(200, {
+        ...CAJA_ABIERTA,
+        ventas_credito: 11000,
+        total_vendido: 61000,
+        transferencia_esperada: 36000,
+      }),
+    )
+    const vista = await montar()
+
+    const ventas = vista
+      .findAll('tr')
+      .find((f) => f.text().startsWith('Ventas'))!
+      .findAll('td')
+      .map((c) => c.text())
+    expect(ventas).toEqual([`+ ${formatearPrecio(30000)}`, `+ ${formatearPrecio(31000)}`])
+    expect(vista.text()).toContain(
+      `Mercado Pago incluye ${formatearPrecio(11000)} cobrados con crédito.`,
+    )
   })
 
   it('sin caja abierta, deja abrirla', async () => {
