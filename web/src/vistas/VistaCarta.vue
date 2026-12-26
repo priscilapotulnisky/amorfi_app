@@ -8,12 +8,24 @@ import { computed, onMounted, ref } from 'vue'
 import BaseAviso from '@/componentes/BaseAviso.vue'
 import BaseBoton from '@/componentes/BaseBoton.vue'
 import BaseCampo from '@/componentes/BaseCampo.vue'
+import FormularioPreciosDeCategoria from '@/componentes/FormularioPreciosDeCategoria.vue'
 import FormularioProducto from '@/componentes/FormularioProducto.vue'
 import PreciosDeLaCarta from '@/componentes/PreciosDeLaCarta.vue'
 import { useSesion } from '@/almacenes/sesion'
 import { ErrorDeApi } from '@/servicios/api'
-import { listarProductos, listarPromos, type Producto, type Promo } from '@/servicios/catalogo'
-import { agruparProductos, filtrarPromos } from '@/utilidades/carta'
+import {
+  listarProductos,
+  listarPromos,
+  type Categoria,
+  type Producto,
+  type Promo,
+} from '@/servicios/catalogo'
+import {
+  agruparProductos,
+  CATEGORIAS,
+  CATEGORIAS_CON_PRECIO_COMUN,
+  filtrarPromos,
+} from '@/utilidades/carta'
 
 const productos = ref<Producto[]>([])
 const promos = ref<Promo[]>([])
@@ -31,6 +43,22 @@ function alGuardar(guardado: Producto) {
   if (indice === -1) productos.value.push(guardado)
   else productos.value[indice] = guardado
   formulario.value = null
+}
+
+// La ventana para cambiar los precios de una categoría entera (o null si está cerrada).
+const preciosDe = ref<Categoria | null>(null)
+const nombreDe = (categoria: Categoria) =>
+  CATEGORIAS.find((c) => c.categoria === categoria)?.nombre ?? categoria
+
+/** La API cambió los activos de la categoría: se cambian igual acá, sin volver a pedir. */
+function alCambiarPrecios(categoria: Categoria, efectivo: number, transferencia: number) {
+  for (const producto of productos.value) {
+    if (producto.categoria === categoria && producto.activo) {
+      producto.precio_efectivo = efectivo
+      producto.precio_transferencia = transferencia
+    }
+  }
+  preciosDe.value = null
 }
 
 const grupos = computed(() => agruparProductos(productos.value, busqueda.value))
@@ -77,7 +105,17 @@ onMounted(cargar)
       </p>
 
       <section v-for="grupo in grupos" :key="grupo.categoria" class="carta__grupo">
-        <h2 class="carta__subtitulo">{{ grupo.nombre }}</h2>
+        <div class="carta__encabezado-grupo">
+          <h2 class="carta__subtitulo">{{ grupo.nombre }}</h2>
+          <button
+            v-if="sesion.esAdministrador && CATEGORIAS_CON_PRECIO_COMUN.includes(grupo.categoria)"
+            type="button"
+            class="item__editar"
+            @click="preciosDe = grupo.categoria"
+          >
+            Cambiar precios
+          </button>
+        </div>
         <ul class="carta__lista">
           <li
             v-for="producto in grupo.productos"
@@ -142,6 +180,15 @@ onMounted(cargar)
       @guardado="alGuardar"
       @cerrar="formulario = null"
     />
+
+    <FormularioPreciosDeCategoria
+      v-if="preciosDe"
+      :categoria="preciosDe"
+      :nombre="nombreDe(preciosDe)"
+      :productos="productos.filter((p) => p.categoria === preciosDe)"
+      @guardado="(efectivo, transferencia) => alCambiarPrecios(preciosDe!, efectivo, transferencia)"
+      @cerrar="preciosDe = null"
+    />
   </div>
 </template>
 
@@ -180,6 +227,13 @@ onMounted(cargar)
   display: flex;
   flex-direction: column;
   gap: var(--espacio-2);
+}
+
+.carta__encabezado-grupo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-3);
 }
 
 .carta__subtitulo {

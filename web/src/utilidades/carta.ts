@@ -13,6 +13,16 @@ export const CATEGORIAS: { categoria: Categoria; nombre: string }[] = [
   { categoria: 'otro', nombre: 'Otros' },
 ]
 
+/**
+ * Las categorías donde todos los productos valen lo mismo: a esas se les cambia el precio
+ * de una vez. Las pizzas no (cada una tiene su precio), ni "otros" (bebidas y demás).
+ */
+export const CATEGORIAS_CON_PRECIO_COMUN: Categoria[] = [
+  'empanada_comun',
+  'empanada_especial',
+  'postre',
+]
+
 export interface GrupoDeProductos {
   categoria: Categoria
   nombre: string

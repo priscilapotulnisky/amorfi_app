@@ -67,3 +67,17 @@ export function crearProducto(datos: DatosDeProductoNuevo): Promise<Producto> {
 export function modificarProducto(id: number, cambios: CambiosDeProducto): Promise<Producto> {
   return api.modificar<Producto>(`/productos/${id}`, cambios)
 }
+
+/** Cambia el precio de todos los productos activos de una categoría (solo el administrador). */
+export async function cambiarPreciosDeCategoria(
+  categoria: Categoria,
+  precio_efectivo: number,
+  precio_transferencia: number,
+): Promise<number> {
+  const respuesta = await api.modificar<{ productos_actualizados: number }>('/productos/precios', {
+    categoria,
+    precio_efectivo,
+    precio_transferencia,
+  })
+  return respuesta.productos_actualizados
+}

@@ -197,4 +197,28 @@ describe('VistaCarta: lo del administrador', () => {
     expect(vista.text()).toContain('2.400')
     expect(vista.findAll('.item')).toHaveLength(4) // no se duplicó
   })
+  it('el administrador cambia los precios de una categoría entera', async () => {
+    useSesion().usuario = { ...ANA, rol: 'administrador' }
+    const vista = await montarConLaCarta()
+
+    // Solo las categorías donde todos valen lo mismo tienen el botón (las pizzas no).
+    const botones = vista.findAll('button').filter((b) => b.text() === 'Cambiar precios')
+    expect(botones).toHaveLength(1)
+    await botones[0]!.trigger('click')
+
+    const ventana = vista.findComponent({ name: 'FormularioPreciosDeCategoria' })
+    expect(ventana.props('categoria')).toBe('empanada_comun')
+    ventana.vm.$emit('guardado', 2500, 2600)
+    await flushPromises()
+
+    expect(vista.find('dialog').exists()).toBe(false)
+    expect(vista.text()).toContain('2.500')
+    expect(vista.text()).toContain('2.600')
+  })
+
+  it('el empleado no ve el botón para cambiar precios', async () => {
+    const vista = await montarConLaCarta()
+
+    expect(vista.text()).not.toContain('Cambiar precios')
+  })
 })
