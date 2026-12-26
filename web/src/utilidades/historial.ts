@@ -1,0 +1,34 @@
+/* Reglas de la pantalla de historial (puras: sin API ni pantalla, se prueban solas). */
+import type { Venta } from '@/servicios/ventas'
+
+// en-CA escribe las fechas como "AAAA-MM-DD", el formato que usan la API y <input type="date">.
+const DIA_EN_ARGENTINA = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Argentina/Buenos_Aires',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
+/** El día de hoy en Argentina, "AAAA-MM-DD" (aunque la computadora tenga otra zona). */
+export function hoyEnArgentina(ahora: Date = new Date()): string {
+  return DIA_EN_ARGENTINA.format(ahora)
+}
+
+/** Cuántos ítems se nombran como mucho en el resumen de una venta. */
+const ITEMS_EN_EL_RESUMEN = 3
+
+/** Lo vendido en una línea, ej.: "2 Muzzarella, 6 Carne, Baño y 2 más". */
+export function resumirItems(venta: Venta): string {
+  const nombres = venta.items.map((item) =>
+    item.cantidad > 1 ? `${item.cantidad} ${item.nombre}` : item.nombre,
+  )
+  const mostrados = nombres.slice(0, ITEMS_EN_EL_RESUMEN).join(', ')
+  const resto = nombres.length - ITEMS_EN_EL_RESUMEN
+  return resto > 0 ? `${mostrados} y ${resto} más` : mostrados
+}
+
+/** Cómo se pagó: un solo medio, o "Dividido" si fue parte y parte. */
+export function textoDelPago(venta: Venta): string {
+  if (venta.pagado_efectivo && venta.pagado_transferencia) return 'Dividido'
+  return venta.pagado_transferencia ? 'Mercado Pago' : 'Efectivo'
+}

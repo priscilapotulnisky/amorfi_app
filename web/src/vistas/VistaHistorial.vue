@@ -1,0 +1,228 @@
+<script setup lang="ts">
+/*
+  El historial de ventas de un día (hoy, por defecto), de la más nueva a la más vieja.
+  Las anuladas se ven tachadas. Si hay muchas, llegan de a páginas con "Ver más".
+  Lo ven los dos roles. (El detalle de cada venta se suma en el próximo paso.)
+*/
+import { onMounted, ref, watch } from 'vue'
+
+import BaseAviso from '@/componentes/BaseAviso.vue'
+import BaseBoton from '@/componentes/BaseBoton.vue'
+import BaseCampo from '@/componentes/BaseCampo.vue'
+import { ErrorDeApi } from '@/servicios/api'
+import { listarVentas, type Venta } from '@/servicios/ventas'
+import { formatearHora, formatearPrecio } from '@/utilidades/formato'
+import { hoyEnArgentina, resumirItems, textoDelPago } from '@/utilidades/historial'
+
+const POR_PAGINA = 50
+
+const dia = ref(hoyEnArgentina())
+const ventas = ref<Venta[]>([])
+const total = ref(0) // cuántas ventas tiene el día (en todas las páginas)
+const pagina = ref(1)
+const cargando = ref(true)
+const cargandoMas = ref(false)
+const error = ref('')
+
+// Cada carga lleva un número: si se cambia de día antes de que llegue la respuesta
+// anterior, esa respuesta se descarta.
+let ultimaCarga = 0
+
+async function pedirPagina(numero: number) {
+  return listarVentas({
+    desde: dia.value,
+    hasta: dia.value,
+    pagina: numero,
+    por_pagina: POR_PAGINA,
+  })
+}
+
+async function cargar() {
+  const carga = ++ultimaCarga
+  cargando.value = true
+  error.value = ''
+  try {
+    const resultado = await pedirPagina(1)
+    if (carga !== ultimaCarga) return
+    ventas.value = resultado.resultados
+    total.value = resultado.total
+    pagina.value = 1
+  } catch (e) {
+    if (carga !== ultimaCarga) return
+    error.value = e instanceof ErrorDeApi ? e.message : 'No se pudo cargar el historial.'
+  } finally {
+    if (carga === ultimaCarga) cargando.value = false
+  }
+}
+
+async function verMas() {
+  const carga = ultimaCarga
+  cargandoMas.value = true
+  try {
+    const resultado = await pedirPagina(pagina.value + 1)
+    if (carga !== ultimaCarga) return
+    ventas.value.push(...resultado.resultados)
+    total.value = resultado.total
+    pagina.value++
+  } catch (e) {
+    error.value = e instanceof ErrorDeApi ? e.message : 'No se pudieron cargar más ventas.'
+  } finally {
+    cargandoMas.value = false
+  }
+}
+
+// Al elegir otro día (y que sea una fecha completa), se carga ese día.
+watch(dia, (nuevo) => {
+  if (nuevo) cargar()
+})
+
+onMounted(cargar)
+</script>
+
+<template>
+  <div class="historial">
+    <h1 class="historial__titulo">Historial</h1>
+
+    <div class="historial__filtros">
+      <BaseCampo v-model="dia" etiqueta="Día" tipo="date" />
+      <BaseBoton
+        v-if="dia !== hoyEnArgentina()"
+        variante="secundario"
+        @click="dia = hoyEnArgentina()"
+      >
+        Hoy
+      </BaseBoton>
+    </div>
+
+    <p v-if="cargando" class="historial__estado" role="status">Cargando las ventas…</p>
+
+    <div v-else-if="error && !ventas.length" class="historial__error">
+      <BaseAviso tipo="error">{{ error }}</BaseAviso>
+      <BaseBoton variante="secundario" @click="cargar">Reintentar</BaseBoton>
+    </div>
+
+    <p v-else-if="!ventas.length" class="historial__estado">No hay ventas ese día.</p>
+
+    <template v-else>
+      <p class="historial__cuenta">{{ total }} {{ total === 1 ? 'venta' : 'ventas' }}</p>
+
+      <ul class="historial__lista">
+        <li
+          v-for="venta in ventas"
+          :key="venta.id"
+          class="venta"
+          :class="{ 'venta--anulada': venta.anulada }"
+        >
+          <span class="venta__hora">{{ formatearHora(venta.creada_en) }}</span>
+          <span class="venta__texto">
+            <span class="venta__items">{{ resumirItems(venta) }}</span>
+            <span class="venta__datos">
+              {{ textoDelPago(venta) }}{{ venta.cliente ? ` · ${venta.cliente}` : ''
+              }}{{ venta.anulada ? ' · Anulada' : '' }}
+            </span>
+          </span>
+          <span class="venta__total">{{ formatearPrecio(venta.total) }}</span>
+        </li>
+      </ul>
+
+      <BaseAviso v-if="error" tipo="error">{{ error }}</BaseAviso>
+      <BaseBoton
+        v-if="ventas.length < total"
+        variante="secundario"
+        :cargando="cargandoMas"
+        @click="verMas"
+      >
+        Ver más ({{ total - ventas.length }})
+      </BaseBoton>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.historial {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-5);
+  max-width: 48rem;
+}
+
+.historial__titulo {
+  font-size: var(--tamano-titulo);
+}
+
+.historial__filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--espacio-3);
+}
+
+.historial__estado,
+.historial__cuenta {
+  color: var(--texto-suave);
+}
+
+.historial__error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--espacio-3);
+}
+
+.historial__lista {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--crema-claro);
+  border-radius: var(--redondeo-grande);
+  box-shadow: var(--sombra);
+  list-style: none;
+}
+
+.venta {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+  padding: var(--espacio-3) var(--espacio-4);
+}
+
+.venta + .venta {
+  border-top: 1px solid var(--crema-borde);
+}
+
+.venta__hora {
+  color: var(--texto-suave);
+  font-size: var(--tamano-chico);
+  font-variant-numeric: tabular-nums;
+}
+
+.venta__texto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.venta__items {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.venta__datos {
+  color: var(--texto-suave);
+  font-size: var(--tamano-chico);
+}
+
+.venta__total {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Anulada: queda a la vista (no se borra), pero tachada y en gris. */
+.venta--anulada .venta__items,
+.venta--anulada .venta__total {
+  color: var(--texto-suave);
+  text-decoration: line-through;
+}
+</style>

@@ -86,3 +86,28 @@ export interface Venta {
 export function registrarVenta(datos: DatosDeVenta): Promise<Venta> {
   return api.crear<Venta>('/ventas', datos)
 }
+
+/** Una página de resultados, como las devuelve la API. */
+export interface Pagina<T> {
+  resultados: T[]
+  total: number // cuántos hay en total (en todas las páginas)
+  pagina: number
+  por_pagina: number
+}
+
+export interface FiltrosDeVentas {
+  desde?: string // día de Argentina, "AAAA-MM-DD" (incluido)
+  hasta?: string // ídem (incluido)
+  pagina?: number
+  por_pagina?: number
+}
+
+/** Las ventas (también las anuladas), de la más nueva a la más vieja, de a páginas. */
+export function listarVentas(filtros: FiltrosDeVentas = {}): Promise<Pagina<Venta>> {
+  const parametros = new URLSearchParams()
+  for (const [clave, valor] of Object.entries(filtros)) {
+    if (valor !== undefined) parametros.set(clave, String(valor))
+  }
+  const consulta = parametros.toString()
+  return api.obtener<Pagina<Venta>>(`/ventas${consulta ? `?${consulta}` : ''}`)
+}

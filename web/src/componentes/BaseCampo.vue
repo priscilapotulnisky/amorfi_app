@@ -5,7 +5,7 @@ import { useId } from 'vue'
 withDefaults(
   defineProps<{
     etiqueta: string
-    tipo?: 'text' | 'password' | 'number' | 'search'
+    tipo?: 'text' | 'password' | 'number' | 'search' | 'date'
     error?: string
     autocompletar?: string // el "autocomplete" del navegador (ej.: "username")
     requerido?: boolean

@@ -16,6 +16,7 @@ export const OPCIONES_DEL_MENU: OpcionDelMenu[] = [
   { nombre: 'vender', texto: 'Vender', icono: 'vender' },
   { nombre: 'stock', texto: 'Stock', icono: 'stock' },
   { nombre: 'caja', texto: 'Caja', icono: 'caja' },
+  { nombre: 'historial', texto: 'Historial', icono: 'historial' },
   { nombre: 'carta', texto: 'Carta', icono: 'carta' },
 ]
 
