@@ -45,12 +45,21 @@ export function formularioDesde(producto: Producto): FormularioDeProducto {
   }
 }
 
-/** Un precio escrito ("8500", "8.500" o "$ 8.500") como número entero, o null si no vale. */
-export function leerPrecio(texto: string): number | null {
+/**
+ * Un monto escrito ("8500", "8.500" o "$ 8.500") como número entero, o null si no vale.
+ * Puede ser cero (ej.: la caja que arranca sin plata en Mercado Pago).
+ */
+export function leerMonto(texto: string): number | null {
   const limpio = texto.replace(/[$\s.]/g, '')
   if (!/^\d+$/.test(limpio)) return null
-  const precio = Number(limpio)
-  return precio > 0 && precio <= PRECIO_MAXIMO ? precio : null
+  const monto = Number(limpio)
+  return monto <= PRECIO_MAXIMO ? monto : null
+}
+
+/** Un precio escrito como número entero, o null si no vale (como un monto, pero mayor que cero). */
+export function leerPrecio(texto: string): number | null {
+  const precio = leerMonto(texto)
+  return precio !== null && precio > 0 ? precio : null
 }
 
 /** Controla el formulario. Devuelve los errores por campo (vacío si está todo bien). */

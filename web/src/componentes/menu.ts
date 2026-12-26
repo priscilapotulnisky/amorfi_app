@@ -13,6 +13,7 @@ export interface OpcionDelMenu {
 
 export const OPCIONES_DEL_MENU: OpcionDelMenu[] = [
   { nombre: 'inicio', texto: 'Inicio', icono: 'inicio' },
+  { nombre: 'vender', texto: 'Vender', icono: 'vender' },
   { nombre: 'carta', texto: 'Carta', icono: 'carta' },
 ]
 

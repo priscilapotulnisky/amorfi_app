@@ -39,7 +39,7 @@ describe('PlantillaApp', () => {
 
     expect(plantilla.get('.encabezado__nombre').text()).toBe('Ana')
     const textos = plantilla.findAll('.menu__opcion').map((opcion) => opcion.text())
-    expect(textos).toEqual(['Inicio', 'Carta'])
+    expect(textos).toEqual(['Inicio', 'Vender', 'Carta'])
   })
 
   it('marca la pantalla en la que se está', async () => {
@@ -91,7 +91,7 @@ describe('opciones del menú', () => {
     expect(opcionesPara(true, opciones).map((o) => o.nombre)).toEqual(['carta', 'usuarios'])
   })
 
-  it('por ahora todos ven Inicio y Carta', () => {
-    expect(opcionesPara(false).map((o) => o.nombre)).toEqual(['inicio', 'carta'])
+  it('por ahora todos ven Inicio, Vender y Carta', () => {
+    expect(opcionesPara(false).map((o) => o.nombre)).toEqual(['inicio', 'vender', 'carta'])
   })
 })
