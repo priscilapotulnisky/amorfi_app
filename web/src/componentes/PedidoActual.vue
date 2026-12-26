@@ -15,7 +15,7 @@ import { cotizarVenta, type Cotizacion, type Venta } from '@/servicios/ventas'
 import { formatearPrecio } from '@/utilidades/formato'
 
 const props = defineProps<{ stock: Map<number, number> }>()
-const emit = defineEmits<{ vendida: [venta: Venta]; sinCaja: [] }>()
+const emit = defineEmits<{ vendida: [venta: Venta, vuelto: number | null]; sinCaja: [] }>()
 
 /** Cuánto se espera después del último cambio antes de pedir el total. */
 const ESPERA_PARA_COTIZAR = 300
@@ -187,7 +187,7 @@ onBeforeUnmount(() => clearTimeout(temporizador))
       v-if="!pedido.vacio"
       :cotizacion="cotizacion"
       :listo="!calculando && !error && cotizacion !== null"
-      @vendida="emit('vendida', $event)"
+      @vendida="(venta, vuelto) => emit('vendida', venta, vuelto)"
       @sin-caja="emit('sinCaja')"
     />
   </section>

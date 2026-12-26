@@ -4,6 +4,7 @@
  * (opcionales) y el botón que registra la venta.
  * Por defecto se paga todo con el medio elegido; "Dividir el pago" deja poner cuánto
  * va en efectivo y el resto va por transferencia.
+ * Si hay una parte en efectivo, "Paga con" calcula el vuelto (solo se muestra, no se guarda).
  */
 import { computed, ref } from 'vue'
 
@@ -13,6 +14,7 @@ import BaseCampo from '@/componentes/BaseCampo.vue'
 import { usePedido } from '@/almacenes/pedido'
 import { ErrorDeApi } from '@/servicios/api'
 import { registrarVenta, type Cotizacion, type Venta } from '@/servicios/ventas'
+import { calcularVuelto } from '@/utilidades/cobro'
 import { formatearPrecio } from '@/utilidades/formato'
 import { leerMonto } from '@/utilidades/productos'
 
@@ -20,7 +22,7 @@ const props = defineProps<{
   cotizacion: Cotizacion | null
   listo: boolean // el total está calculado para el pedido como está ahora
 }>()
-const emit = defineEmits<{ vendida: [venta: Venta]; sinCaja: [] }>()
+const emit = defineEmits<{ vendida: [venta: Venta, vuelto: number | null]; sinCaja: [] }>()
 
 // Los mismos topes que controla la API.
 const LARGO_MAXIMO_CLIENTE = 100
@@ -29,6 +31,7 @@ const LARGO_MAXIMO_NOTA = 300
 const pedido = usePedido()
 const dividir = ref(false)
 const efectivoEscrito = ref('')
+const pagaConEscrito = ref('')
 const cobrando = ref(false)
 const error = ref('')
 
@@ -52,7 +55,21 @@ const errorDelPago = computed(() =>
     : undefined,
 )
 
-const puedeCobrar = computed(() => props.listo && props.cotizacion !== null && pagos.value !== null)
+/** "Paga con" aparece solo si hay algo que cobrar en efectivo. */
+const enEfectivo = computed(() => pagos.value?.efectivo ?? 0)
+const vuelto = computed(() =>
+  enEfectivo.value > 0 ? calcularVuelto(pagaConEscrito.value, enEfectivo.value) : null,
+)
+
+const errorDelVuelto = computed(() => {
+  if (vuelto.value?.estado === 'invalido') return 'Un monto en pesos, sin centavos.'
+  if (vuelto.value?.estado === 'falta') return `Faltan ${formatearPrecio(vuelto.value.monto)}.`
+  return undefined
+})
+
+const puedeCobrar = computed(
+  () => props.listo && props.cotizacion !== null && pagos.value !== null && !errorDelVuelto.value,
+)
 
 async function cobrar() {
   if (!puedeCobrar.value || !pagos.value) return
@@ -68,10 +85,12 @@ async function cobrar() {
       cliente: pedido.cliente.trim() || null,
       nota: pedido.nota.trim() || null,
     })
+    const vueltoADar = vuelto.value?.estado === 'vuelto' ? vuelto.value.monto : null
     pedido.reiniciar()
     dividir.value = false
     efectivoEscrito.value = ''
-    emit('vendida', venta)
+    pagaConEscrito.value = ''
+    emit('vendida', venta, vueltoADar)
   } catch (e) {
     // El pedido no se pierde: se puede corregir y volver a cobrar.
     if (e instanceof ErrorDeApi && e.codigo === 'no_hay_caja_abierta') return emit('sinCaja')
@@ -106,6 +125,21 @@ async function cobrar() {
       <p class="cobro__resto">
         Por transferencia:
         <strong>{{ pagos ? formatearPrecio(pagos.transferencia) : '—' }}</strong>
+      </p>
+    </div>
+
+    <div v-if="vuelto" class="cobro__vuelto">
+      <BaseCampo
+        v-model="pagaConEscrito"
+        etiqueta="Paga con (opcional)"
+        teclado="numeric"
+        :error="errorDelVuelto"
+      />
+      <p v-if="vuelto.estado === 'vuelto'" class="cobro__vuelto-monto" role="status">
+        <template v-if="vuelto.monto > 0">
+          Vuelto: <strong>{{ formatearPrecio(vuelto.monto) }}</strong>
+        </template>
+        <template v-else>Sin vuelto</template>
       </p>
     </div>
 
@@ -159,6 +193,21 @@ async function cobrar() {
 
 .cobro__resto {
   font-size: var(--tamano-chico);
+  font-variant-numeric: tabular-nums;
+}
+
+.cobro__vuelto {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-2);
+}
+
+.cobro__vuelto-monto {
+  padding: var(--espacio-2) var(--espacio-3);
+  border-radius: var(--redondeo);
+  background: var(--verde-suave);
+  color: var(--verde);
+  font-size: var(--tamano-grande);
   font-variant-numeric: tabular-nums;
 }
 

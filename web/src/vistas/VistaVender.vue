@@ -26,6 +26,8 @@ const cargando = ref(true)
 const error = ref('')
 // La última venta registrada, para avisar que salió bien (hasta la siguiente).
 const ultimaVenta = ref<Venta | null>(null)
+// El vuelto de esa venta, si se escribió con cuánto pagó (para tenerlo a mano al dar el cambio).
+const ultimoVuelto = ref<number | null>(null)
 
 // El administrador recibe también los desactivados: esos no se venden.
 const activos = computed(() => productos.value.filter((p) => p.activo))
@@ -61,8 +63,9 @@ function alAbrirLaCaja(abierta: Caja) {
   return intentar(cargarProductos)
 }
 
-async function alVender(venta: Venta) {
+async function alVender(venta: Venta, vuelto: number | null) {
   ultimaVenta.value = venta
+  ultimoVuelto.value = vuelto
   try {
     stockActual.value = await consultarStock()
   } catch {
@@ -95,6 +98,9 @@ onMounted(cargar)
       <BaseAviso v-if="ultimaVenta" tipo="exito">
         Venta registrada: {{ formatearPrecio(ultimaVenta.total)
         }}{{ ultimaVenta.cliente ? ` · ${ultimaVenta.cliente}` : '' }}
+        <template v-if="ultimoVuelto">
+          · Vuelto: <strong>{{ formatearPrecio(ultimoVuelto) }}</strong>
+        </template>
       </BaseAviso>
       <div class="vender__columnas">
         <ElegirProductos :productos="activos" :stock="stock" />

@@ -494,6 +494,50 @@ describe('VistaVender: cobrar', () => {
     expect(botonCobrar(vista).attributes('disabled')).toBeDefined()
   })
 
+  it('paga con: calcula el vuelto y lo repite en el aviso de la venta', async () => {
+    const { vista, fetch } = await conUnPedido({ 'POST /api/ventas': respuesta(201, VENTA) })
+
+    await vista.get('.cobro__vuelto input').setValue('20.000')
+    expect(vista.get('.cobro__vuelto-monto').text()).toBe(`Vuelto: ${formatearPrecio(4000)}`)
+
+    await cobrar(vista)
+
+    // Lo cobrado no cambia: el vuelto solo se muestra.
+    const [venta] = llamadasA(fetch, 'POST /api/ventas')
+    expect(venta.pagado_efectivo).toBe(16000)
+    expect(vista.text()).toContain(`Vuelto: ${formatearPrecio(4000)}`)
+  })
+
+  it('paga con: si da menos, dice cuánto falta y no deja cobrar', async () => {
+    const { vista } = await conUnPedido()
+
+    await vista.get('.cobro__vuelto input').setValue('10000')
+
+    expect(vista.text()).toContain(`Faltan ${formatearPrecio(6000)}.`)
+    expect(botonCobrar(vista).attributes('disabled')).toBeDefined()
+  })
+
+  it('paga con: al dividir, el vuelto es sobre la parte en efectivo', async () => {
+    const { vista } = await conUnPedido()
+
+    await vista.get('.cobro__interruptor input').setValue(true)
+    await vista.findAll('.cobro input[inputmode=numeric]')[1]!.setValue('10000')
+    await vista.get('.cobro__vuelto input').setValue('10000')
+
+    expect(vista.get('.cobro__vuelto-monto').text()).toBe('Sin vuelto')
+  })
+
+  it('paga con: por transferencia no aparece', async () => {
+    const { vista } = await conUnPedido()
+    await vista
+      .findAll('[role=radio]')
+      .find((b) => b.text() === 'Transferencia')!
+      .trigger('click')
+    await esperarElTotal()
+
+    expect(vista.find('.cobro__vuelto').exists()).toBe(false)
+  })
+
   it('el descuento se manda al calcular el total y al vender, con cliente y nota', async () => {
     const { vista, fetch } = await conUnPedido({
       'POST /api/ventas/cotizar': [
