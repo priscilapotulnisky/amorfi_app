@@ -2,12 +2,17 @@
 
 from datetime import datetime
 from enum import StrEnum
+from typing import TYPE_CHECKING
 
 from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from amorfi.extensiones import Base
 from amorfi.modelos.medio_de_pago import MedioDePago
+
+if TYPE_CHECKING:
+    # Solo para mypy: evita que los dos archivos se importen entre sí al correr.
+    from amorfi.modelos.promo import PromoAplicada
 
 
 def enum_como_texto(clase: type[StrEnum], nombre: str) -> Enum:
@@ -84,6 +89,11 @@ class Venta(Base):
     # Los ítems de la venta, en el orden en que se cargaron. Se guardan junto con ella.
     items: Mapped[list["ItemDeVenta"]] = relationship(
         back_populates="venta", cascade="all, delete-orphan", order_by="ItemDeVenta.id"
+    )
+
+    # Las promos que entraron en la venta (etapa 5).
+    promos_aplicadas: Mapped[list["PromoAplicada"]] = relationship(
+        back_populates="venta", cascade="all, delete-orphan", order_by="PromoAplicada.id"
     )
 
     @property

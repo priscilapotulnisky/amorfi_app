@@ -59,7 +59,7 @@ def precio_miti_miti(precio_primera_mitad: int, precio_segunda_mitad: int) -> in
 
 
 def calcular_total(subtotal: int, descuento: int) -> int:
-    """El total a cobrar: el subtotal menos el descuento manual."""
+    """El total a cobrar: lo que queda (después de las promos) menos el descuento manual."""
     if descuento < 0 or descuento > subtotal:
         raise DescuentoInvalido()
     return subtotal - descuento

@@ -4,8 +4,17 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from amorfi.modelos import Categoria, ItemDeVenta, MedioDePago, Producto, TipoDeItem, Venta
-from amorfi.repositorios import productos, transaccion, ventas
+from amorfi.modelos import (
+    Categoria,
+    ComponenteDePromo,
+    ItemDeVenta,
+    MedioDePago,
+    Producto,
+    PromoAplicada,
+    TipoDeItem,
+    Venta,
+)
+from amorfi.repositorios import productos, promos, transaccion, ventas
 from amorfi.servicios.precios import (
     ErrorDeVenta,
     calcular_total,
@@ -13,6 +22,7 @@ from amorfi.servicios.precios import (
     precio_miti_miti,
     precio_segun_medio,
 )
+from amorfi.servicios.promos import Clave, PromoDisponible, ResultadoDePromos, mejor_combinacion
 
 # --- Lo que llega para registrar una venta ---
 
@@ -171,6 +181,64 @@ def ids_de_productos(items: Sequence[ItemPedido]) -> set[int]:
     return ids
 
 
+def clave_de_componente(componente: ComponenteDePromo) -> Clave:
+    """La clave de un componente: el id del producto, o el nombre de su categoría."""
+    if componente.producto_id is not None:
+        return componente.producto_id
+    if componente.categoria is not None:
+        return componente.categoria.value
+    # La base no lo permite (regla "producto_o_categoria"); si pasara, es un error grave.
+    raise ValueError(f"El componente {componente.id} no tiene producto ni categoría.")
+
+
+def promos_disponibles(medio: MedioDePago) -> list[PromoDisponible]:
+    """Las promos activas, con el precio del medio de la venta.
+
+    Las que no tienen precio para ese medio (la docena, por transferencia) no entran.
+    """
+    disponibles = []
+    for promo in promos.listar(solo_activas=True):
+        precio = (
+            promo.precio_efectivo if medio is MedioDePago.EFECTIVO else promo.precio_transferencia
+        )
+        if precio is None:
+            continue
+        componentes: dict[Clave, int] = {}
+        for componente in promo.componentes:
+            clave = clave_de_componente(componente)
+            componentes[clave] = componentes.get(clave, 0) + componente.cantidad
+        disponibles.append(PromoDisponible(promo.id, promo.nombre, componentes, precio))
+    return disponibles
+
+
+def calcular_promos(
+    items: Sequence[ItemDeVenta],
+    disponibles: dict[int, Producto],
+    promos_del_medio: Sequence[PromoDisponible],
+) -> ResultadoDePromos:
+    """Arma el pedido para el cálculo de promos y busca la mejor combinación.
+
+    Solo entran los ítems de producto (el miti miti y los ítems libres no). Si alguna
+    promo acepta cualquier producto de una categoría (ej.: empanadas comunes), esos
+    productos cuentan juntos, por categoría; los demás, cada uno por su id.
+    """
+    categorias_agrupadas = {
+        clave for promo in promos_del_medio for clave in promo.componentes if isinstance(clave, str)
+    }
+    pedido: dict[Clave, list[int]] = {}
+    for item in items:
+        if item.tipo is not TipoDeItem.PRODUCTO or item.producto_id is None:
+            continue
+        producto = disponibles[item.producto_id]
+        clave: Clave = (
+            producto.categoria.value
+            if producto.categoria.value in categorias_agrupadas
+            else producto.id
+        )
+        pedido.setdefault(clave, []).extend([item.precio_unitario] * item.cantidad)
+    return mejor_combinacion(pedido, promos_del_medio)
+
+
 def registrar_venta(datos: DatosDeVenta, usuario_id: int) -> Venta:
     """Arma la venta con los precios de este momento, la controla y la guarda.
 
@@ -185,13 +253,16 @@ def registrar_venta(datos: DatosDeVenta, usuario_id: int) -> Venta:
     items = [armar_item(item, disponibles, datos.medio_de_precios) for item in datos.items]
 
     subtotal = sum(item.subtotal for item in items)
-    total = calcular_total(subtotal, datos.descuento)
+    # Primero las promos (la combinación más barata) y después el descuento manual.
+    resultado = calcular_promos(items, disponibles, promos_disponibles(datos.medio_de_precios))
+    total = calcular_total(subtotal - resultado.descuento, datos.descuento)
     controlar_pagos(total, datos.pagado_efectivo, datos.pagado_transferencia)
 
     venta = Venta(
         usuario_id=usuario_id,
         medio_de_precios=datos.medio_de_precios,
         subtotal=subtotal,
+        descuento_promos=resultado.descuento,
         descuento=datos.descuento,
         total=total,
         pagado_efectivo=datos.pagado_efectivo,
@@ -199,6 +270,10 @@ def registrar_venta(datos: DatosDeVenta, usuario_id: int) -> Venta:
         cliente=texto_opcional(datos.cliente),
         nota=texto_opcional(datos.nota),
         items=items,
+        promos_aplicadas=[
+            PromoAplicada(promo_id=p.id, nombre=p.nombre, veces=p.veces, ahorro=p.ahorro)
+            for p in resultado.aplicadas
+        ],
     )
     ventas.agregar(venta)
     transaccion.confirmar()

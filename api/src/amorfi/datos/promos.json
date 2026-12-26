@@ -1,0 +1,64 @@
+{
+  "nota": "Datos iniciales: se cargan una sola vez con 'flask cargar-promos', después de 'flask cargar-carta'. Después, los precios se cambian desde la app; cambiar este archivo no cambia las promos.",
+  "promos": [
+    {
+      "nombre": "Promo 1",
+      "precio_efectivo": 22500,
+      "precio_transferencia": 23500,
+      "componentes": [{"producto": "Muzzarella", "cantidad": 2}, {"producto": "Especial"}]
+    },
+    {
+      "nombre": "Promo 2",
+      "precio_efectivo": 23500,
+      "precio_transferencia": 24500,
+      "componentes": [{"producto": "Muzzarella"}, {"producto": "Especial"}, {"producto": "Fugazzeta"}]
+    },
+    {
+      "nombre": "Promo 3",
+      "precio_efectivo": 16500,
+      "precio_transferencia": 17500,
+      "componentes": [{"producto": "Muzzarella"}, {"producto": "Calabresa"}]
+    },
+    {
+      "nombre": "Promo 4",
+      "precio_efectivo": 27000,
+      "precio_transferencia": 28000,
+      "componentes": [{"producto": "Panceta"}, {"producto": "Roquefort"}, {"producto": "Napolitana"}]
+    },
+    {
+      "nombre": "Promo 5",
+      "precio_efectivo": 34500,
+      "precio_transferencia": 36000,
+      "componentes": [
+        {"producto": "Especial"},
+        {"producto": "Verdeo"},
+        {"producto": "Espinaca"},
+        {"producto": "4 quesos"}
+      ]
+    },
+    {
+      "nombre": "Promo 6",
+      "precio_efectivo": 80000,
+      "precio_transferencia": 82000,
+      "componentes": [{"producto": "Muzzarella", "cantidad": 5}, {"producto": "Especial", "cantidad": 5}]
+    },
+    {
+      "nombre": "Promo 7",
+      "precio_efectivo": 19500,
+      "precio_transferencia": 20500,
+      "componentes": [{"producto": "Muzzarella"}, {"empanadas_comunes": 6}]
+    },
+    {
+      "nombre": "Promo 8",
+      "precio_efectivo": 40000,
+      "precio_transferencia": 42000,
+      "componentes": [{"producto": "Muzzarella"}, {"producto": "Especial"}, {"empanadas_comunes": 12}]
+    },
+    {
+      "nombre": "Docena",
+      "precio_efectivo": 25000,
+      "precio_transferencia": null,
+      "componentes": [{"empanadas_comunes": 12}]
+    }
+  ]
+}

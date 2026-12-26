@@ -3,13 +3,16 @@
 Ejemplos, desde la carpeta api/:
     uv run flask --app "amorfi:crear_app()" crear-administrador
     uv run flask --app "amorfi:crear_app()" cargar-carta
+    uv run flask --app "amorfi:crear_app()" cargar-promos
 """
 
 import click
 from flask import Flask
 
-from amorfi.datos_iniciales import leer_carta
+from amorfi.datos_iniciales import leer_carta, leer_promos
 from amorfi.modelos import Rol
+from amorfi.servicios.catalogo_de_promos import ProductoDeLaPromoNoEncontrado
+from amorfi.servicios.catalogo_de_promos import cargar_promos as cargar_las_promos
 from amorfi.servicios.productos import cargar_carta as cargar_productos
 from amorfi.servicios.usuarios import (
     ContrasenaMuyCorta,
@@ -46,7 +49,18 @@ def cargar_carta() -> None:
     click.echo(f"Listo: {creados} productos cargados, {salteados} ya existían.")
 
 
+@click.command("cargar-promos")
+def cargar_promos() -> None:
+    """Carga las promos (datos/promos.json). Va después de cargar-carta."""
+    try:
+        creadas, salteadas = cargar_las_promos(leer_promos())
+    except ProductoDeLaPromoNoEncontrado as error:
+        raise click.ClickException(str(error)) from None
+    click.echo(f"Listo: {creadas} promos cargadas, {salteadas} ya existían.")
+
+
 def registrar_comandos(app: Flask) -> None:
     """Suma los comandos de la app a "flask"."""
     app.cli.add_command(crear_administrador)
     app.cli.add_command(cargar_carta)
+    app.cli.add_command(cargar_promos)

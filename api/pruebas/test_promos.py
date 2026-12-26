@@ -11,8 +11,8 @@ from amorfi.servicios.promos import (
 )
 from amorfi.servicios.promos import (
     Clave,
-    PromoAplicada,
     PromoDisponible,
+    PromoUsada,
     mejor_combinacion,
 )
 
@@ -68,7 +68,7 @@ def pedido(
     return armado
 
 
-def usadas(aplicadas: tuple[PromoAplicada, ...]) -> Counter[str]:
+def usadas(aplicadas: tuple[PromoUsada, ...]) -> Counter[str]:
     """Qué promos se usaron y cuántas veces: {"Promo 1": 1, ...}."""
     return Counter({promo.nombre: promo.veces for promo in aplicadas})
 

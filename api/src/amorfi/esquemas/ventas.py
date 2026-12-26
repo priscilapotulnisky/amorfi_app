@@ -79,6 +79,15 @@ class ItemDetalle(BaseModel):
     subtotal: int
 
 
+class PromoAplicadaDetalle(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    promo_id: int
+    nombre: str
+    veces: int
+    ahorro: int
+
+
 class VentaDetalle(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -98,3 +107,4 @@ class VentaDetalle(BaseModel):
     anulada_en: datetime | None
     anulada_por_id: int | None
     items: list[ItemDetalle]
+    promos_aplicadas: list[PromoAplicadaDetalle]

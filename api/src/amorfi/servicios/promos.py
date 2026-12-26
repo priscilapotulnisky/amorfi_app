@@ -6,8 +6,9 @@ No sabe nada de la base de datos ni de la carta: sirve para cualquier lista de p
 
 Cómo se representa un pedido: cada "clave" es algo que una promo puede pedir.
 - El id de un producto (ej.: la Muzzarella), para las pizzas.
-- GRUPO_EMPANADAS_COMUNES, para las empanadas comunes: cuentan todas juntas porque en
-  las promos se pueden mezclar gustos.
+- El nombre de una categoría (ej.: "empanada_comun"), cuando la promo acepta cualquier
+  producto de esa categoría: las empanadas comunes cuentan todas juntas porque en las
+  promos se pueden mezclar gustos.
 Para cada clave se indica el precio de cada unidad pedida.
 """
 
@@ -16,7 +17,8 @@ from dataclasses import dataclass
 from functools import cache
 from itertools import accumulate
 
-GRUPO_EMPANADAS_COMUNES = "empanadas_comunes"
+# La clave del grupo de empanadas comunes (el valor de su categoría).
+GRUPO_EMPANADAS_COMUNES = "empanada_comun"
 
 type Clave = int | str
 
@@ -32,7 +34,7 @@ class PromoDisponible:
 
 
 @dataclass(frozen=True)
-class PromoAplicada:
+class PromoUsada:
     """Una promo que entró en la venta: cuántas veces y cuánto se ahorró en total."""
 
     id: int
@@ -44,7 +46,7 @@ class PromoAplicada:
 @dataclass(frozen=True)
 class ResultadoDePromos:
     descuento: int
-    aplicadas: tuple[PromoAplicada, ...]
+    aplicadas: tuple[PromoUsada, ...]
 
 
 SIN_PROMOS = ResultadoDePromos(descuento=0, aplicadas=())
@@ -111,6 +113,6 @@ def mejor_combinacion(
         veces[indice] = veces.get(indice, 0) + 1
         ahorros[indice] = ahorros.get(indice, 0) + ahorro
     aplicadas = tuple(
-        PromoAplicada(promos[i].id, promos[i].nombre, veces[i], ahorros[i]) for i in sorted(veces)
+        PromoUsada(promos[i].id, promos[i].nombre, veces[i], ahorros[i]) for i in sorted(veces)
     )
     return ResultadoDePromos(descuento=descuento, aplicadas=aplicadas)
