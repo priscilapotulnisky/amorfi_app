@@ -94,7 +94,10 @@ rutas → servicios → repositorios → modelos
 - Venta: cliente y nota opcionales. Cada ítem guarda su nombre y el precio cobrado
   (si después cambia un precio, las ventas hechas no cambian).
 - Las ventas no se borran: se anulan (cualquier empleado), y queda quién y cuándo.
-- Stock como movimientos (producción suma, venta resta); nunca se edita un número a mano.
+- Stock como movimientos (producción suma, venta resta, anulación devuelve); nunca se edita
+  un número a mano. Solo llevan stock empanadas (comunes y especiales), fatay y postres:
+  pizzas, "otro" e ítems libres no. Sin stock suficiente no se puede vender.
+  La producción la carga cualquier usuario.
 - Los productos no se borran: se desactivan (para no romper el historial).
 
 ## Etapas
@@ -105,4 +108,4 @@ Front: 8 Base y login · 9 Catálogo · 10 Ventas · 11 Stock y producción · 1
 
 13 Publicar
 
-**Estado:** Etapas 1 a 5 terminadas (Base, Usuarios y login, Catálogo, Ventas, Promos). Sigue la etapa 6 (Stock y producción).
+**Estado:** Etapas 1 a 6 terminadas (Base, Usuarios y login, Catálogo, Ventas, Promos, Stock y producción). Sigue la etapa 7 (Historial y caja).

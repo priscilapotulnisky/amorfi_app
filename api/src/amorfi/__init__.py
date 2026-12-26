@@ -13,6 +13,7 @@ from amorfi.rutas.productos import productos
 from amorfi.rutas.promos import promos
 from amorfi.rutas.salud import salud
 from amorfi.rutas.sesion import sesion
+from amorfi.rutas.stock import stock
 from amorfi.rutas.usuarios import usuarios
 from amorfi.rutas.ventas import ventas
 from amorfi.seguridad import aplicar_seguridad
@@ -53,5 +54,6 @@ def crear_app(entorno: str | None = None) -> Flask:
     app.register_blueprint(productos, url_prefix="/api")
     app.register_blueprint(ventas, url_prefix="/api")
     app.register_blueprint(promos, url_prefix="/api")
+    app.register_blueprint(stock, url_prefix="/api")
 
     return app

@@ -10,6 +10,7 @@ from amorfi.servicios.productos import (
     crear_producto,
     modificar_producto,
 )
+from amorfi.servicios.stock import ItemDeProduccion, cargar_produccion
 from amorfi.servicios.usuarios import crear_usuario
 from amorfi.servicios.ventas import (
     DatosDeVenta,
@@ -32,7 +33,7 @@ TRANSFERENCIA = MedioDePago.TRANSFERENCIA
 
 @pytest.fixture
 def ids() -> dict[str, int]:
-    """Un empleado y algunos productos (uno desactivado); devuelve sus ids."""
+    """Un empleado y algunos productos (uno desactivado, y empanadas con stock)."""
     usuario = crear_usuario("ana", "Ana", "una contraseña de prueba", Rol.EMPLEADO)
     productos = {
         "muzza": DatosDeProducto("Muzzarella", Categoria.PIZZA, 8000, 8500),
@@ -42,6 +43,7 @@ def ids() -> dict[str, int]:
     }
     ids = {clave: crear_producto(datos).id for clave, datos in productos.items()}
     modificar_producto(ids["vieja"], activo=False)
+    cargar_produccion([ItemDeProduccion(ids["carne"], 100)], usuario.id)
     return {"usuario": usuario.id, **ids}
 
 

@@ -61,8 +61,9 @@ def registrar_venta() -> tuple[Response, int]:
     try:
         venta = servicio_ventas.registrar_venta(datos_de_venta, usuario.id)
     except ErrorDeVenta as error:
-        # Cada error trae su código (ej.: "pago_invalido") y un mensaje claro.
-        return respuesta_de_error(error.codigo, str(error), 400)
+        # Cada error trae su código (ej.: "pago_invalido"), un mensaje claro y, si hace
+        # falta, datos extra (ej.: qué productos no tienen stock suficiente).
+        return respuesta_de_error(error.codigo, str(error), 400, **error.extra())
 
     return jsonify(detalle(venta)), 201
 
