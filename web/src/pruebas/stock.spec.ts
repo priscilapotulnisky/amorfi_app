@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { StockDeProducto } from '@/servicios/stock'
-import { agruparStock, nivelDeStock } from '@/utilidades/stock'
+import { agruparStock, leerProduccion, nivelDeStock } from '@/utilidades/stock'
 
 const STOCK: StockDeProducto[] = [
   { producto_id: 1, nombre: 'Pollo', categoria: 'empanada_comun', cantidad: 12 },
@@ -45,5 +45,24 @@ describe('agruparStock', () => {
     const grupos = agruparStock(STOCK, 'FLÁN')
 
     expect(grupos.flatMap((g) => g.productos.map((p) => p.nombre))).toEqual(['Flan'])
+  })
+})
+
+describe('leerProduccion', () => {
+  it('toma lo escrito y saltea los vacíos', () => {
+    expect(leerProduccion({ 1: '24', 2: '', 3: ' 6 ' })).toEqual({
+      items: [
+        { producto_id: 1, cantidad: 24 },
+        { producto_id: 3, cantidad: 6 },
+      ],
+      errores: {},
+    })
+  })
+
+  it('marca lo que no es un número entre 1 y 1000', () => {
+    const { items, errores } = leerProduccion({ 1: '0', 2: 'doce', 3: '1001', 4: '2.5', 5: '12' })
+
+    expect(Object.keys(errores)).toEqual(['1', '2', '3', '4'])
+    expect(items).toEqual([{ producto_id: 5, cantidad: 12 }])
   })
 })

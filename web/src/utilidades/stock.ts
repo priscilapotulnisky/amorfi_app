@@ -1,6 +1,6 @@
 /* Reglas de la pantalla de stock (puras: sin API ni pantalla, se prueban solas). */
 import type { Categoria } from '@/servicios/catalogo'
-import type { StockDeProducto } from '@/servicios/stock'
+import type { ItemDeProduccion, StockDeProducto } from '@/servicios/stock'
 
 import { CATEGORIAS } from './carta'
 import { paraBuscar } from './formato'
@@ -37,4 +37,32 @@ export function agruparStock(stock: StockDeProducto[], busqueda = ''): GrupoDeSt
     nombre,
     productos: encontrados.filter((s) => s.categoria === categoria),
   })).filter((grupo) => grupo.productos.length > 0)
+}
+
+/** El mismo tope que pone la API por producto (ataja errores de tipeo). */
+export const CANTIDAD_MAXIMA = 1000
+
+export interface ProduccionLeida {
+  items: ItemDeProduccion[]
+  errores: Record<number, string> // por id de producto
+}
+
+/**
+ * Lee lo que se escribió en cada campo de la producción ({id: texto}). Los vacíos no
+ * cuentan; los demás tienen que ser un número entero entre 1 y CANTIDAD_MAXIMA.
+ */
+export function leerProduccion(escritas: Record<number, string>): ProduccionLeida {
+  const items: ItemDeProduccion[] = []
+  const errores: Record<number, string> = {}
+  for (const [id, texto] of Object.entries(escritas)) {
+    const limpio = texto.trim()
+    if (!limpio) continue
+    const cantidad = Number(limpio)
+    if (/^\d+$/.test(limpio) && cantidad >= 1 && cantidad <= CANTIDAD_MAXIMA) {
+      items.push({ producto_id: Number(id), cantidad })
+    } else {
+      errores[Number(id)] = `Un número entre 1 y ${CANTIDAD_MAXIMA}.`
+    }
+  }
+  return { items, errores }
 }

@@ -13,3 +13,14 @@ export interface StockDeProducto {
 export function consultarStock(): Promise<StockDeProducto[]> {
   return api.obtener<StockDeProducto[]>('/stock')
 }
+
+/** Cuántas unidades de un producto se cocinaron. */
+export interface ItemDeProduccion {
+  producto_id: number
+  cantidad: number
+}
+
+/** Suma al stock lo que se cocinó (todo junto). Devuelve el stock actualizado. */
+export function cargarProduccion(items: ItemDeProduccion[]): Promise<StockDeProducto[]> {
+  return api.crear<StockDeProducto[]>('/produccion', { items })
+}
