@@ -1,11 +1,13 @@
 """Pruebas del servicio de productos y de la carga de la carta."""
 
 from collections import Counter
+from pathlib import Path
 
 import pytest
 from flask import Flask
+from pydantic import ValidationError
 
-from amorfi.carta import CARTA
+from amorfi.datos_iniciales import leer_carta
 from amorfi.modelos import Categoria
 from amorfi.repositorios import productos
 from amorfi.servicios.productos import (
@@ -17,6 +19,8 @@ from amorfi.servicios.productos import (
 )
 
 pytestmark = pytest.mark.usefixtures("bd")
+
+CARTA = leer_carta()
 
 MUZZARELLA = DatosDeProducto("Muzzarella", Categoria.PIZZA, 8000, 8500, "salsa, muzzarella")
 
@@ -98,3 +102,15 @@ def test_el_comando_cargar_carta(app: Flask) -> None:
 
     assert resultado.exit_code == 0
     assert "47 productos cargados, 0 ya existían" in resultado.output
+
+
+def test_un_archivo_de_carta_con_errores_no_se_carga(tmp_path: Path) -> None:
+    archivo = tmp_path / "carta.json"
+    archivo.write_text(
+        '{"nota": "", "productos": [{"nombre": "Muzza", "categoria": "pizza",'
+        ' "precio_efectivo": "8000", "precio_transferencia": 8500}]}',
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValidationError, match="precio_efectivo"):
+        leer_carta(archivo)

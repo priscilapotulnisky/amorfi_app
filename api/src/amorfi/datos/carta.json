@@ -1,0 +1,315 @@
+{
+  "nota": "Datos iniciales: se cargan una sola vez con 'flask cargar-carta'. Después, los productos y los precios se cambian desde la app; cambiar este archivo no cambia la carta.",
+  "productos": [
+    {
+      "nombre": "Muzzarella",
+      "categoria": "pizza",
+      "precio_efectivo": 8000,
+      "precio_transferencia": 8500,
+      "descripcion": "salsa, muzzarella, aceitunas, orégano"
+    },
+    {
+      "nombre": "Fugazzeta",
+      "categoria": "pizza",
+      "precio_efectivo": 8500,
+      "precio_transferencia": 9000,
+      "descripcion": "cebolla, muzzarella, aceitunas, orégano"
+    },
+    {
+      "nombre": "Especial",
+      "categoria": "pizza",
+      "precio_efectivo": 9000,
+      "precio_transferencia": 9500,
+      "descripcion": "salsa, jamón, muzzarella, morrón, aceitunas, orégano"
+    },
+    {
+      "nombre": "Napolitana",
+      "categoria": "pizza",
+      "precio_efectivo": 9500,
+      "precio_transferencia": 10000,
+      "descripcion": "salsa, muzzarella, tomate, albahaca, ajo, aceitunas, orégano"
+    },
+    {
+      "nombre": "Espinaca",
+      "categoria": "pizza",
+      "precio_efectivo": 9500,
+      "precio_transferencia": 10000,
+      "descripcion": "salsa, muzzarella, espinaca, aceitunas, orégano"
+    },
+    {
+      "nombre": "Roquefort",
+      "categoria": "pizza",
+      "precio_efectivo": 9500,
+      "precio_transferencia": 10000,
+      "descripcion": "salsa, muzzarella, roquefort, aceitunas, orégano"
+    },
+    {
+      "nombre": "4 quesos",
+      "categoria": "pizza",
+      "precio_efectivo": 10000,
+      "precio_transferencia": 10500,
+      "descripcion": "salsa, muzzarella, roquefort, provolone, parmesano, aceitunas, orégano"
+    },
+    {
+      "nombre": "Panceta",
+      "categoria": "pizza",
+      "precio_efectivo": 10000,
+      "precio_transferencia": 10500,
+      "descripcion": "salsa, muzzarella, panceta ahumada, morrón, aceitunas, orégano"
+    },
+    {
+      "nombre": "Calabresa",
+      "categoria": "pizza",
+      "precio_efectivo": 10500,
+      "precio_transferencia": 11000,
+      "descripcion": "salsa, muzzarella, longaniza, morrón, aceitunas, orégano"
+    },
+    {
+      "nombre": "Verdeo",
+      "categoria": "pizza",
+      "precio_efectivo": 8500,
+      "precio_transferencia": 9000,
+      "descripcion": "salsa, muzzarella, verdeo, aceitunas, orégano"
+    },
+    {
+      "nombre": "Primavera",
+      "categoria": "pizza",
+      "precio_efectivo": 10500,
+      "precio_transferencia": 11000,
+      "descripcion": "salsa, muzzarella, tomate, huevo, albahaca, ajo, aceitunas, orégano"
+    },
+    {
+      "nombre": "Cantimpalo",
+      "categoria": "pizza",
+      "precio_efectivo": 10500,
+      "precio_transferencia": 11000,
+      "descripcion": "salsa, muzzarella, cantimpalo, morrón, aceitunas, orégano"
+    },
+    {
+      "nombre": "Cebolla y roquefort",
+      "categoria": "pizza",
+      "precio_efectivo": 10500,
+      "precio_transferencia": 11000,
+      "descripcion": "cebolla, muzzarella, roquefort, aceitunas, orégano"
+    },
+    {
+      "nombre": "Jamón y ananá",
+      "categoria": "pizza",
+      "precio_efectivo": 13500,
+      "precio_transferencia": 14000,
+      "descripcion": "salsa, jamón, muzzarella, rodajas de ananá, morrón, aceitunas negras, orégano"
+    },
+    {
+      "nombre": "Jamón crudo y rúcula",
+      "categoria": "pizza",
+      "precio_efectivo": 13500,
+      "precio_transferencia": 14000,
+      "descripcion": "salsa, muzzarella, jamón crudo, rúcula, aceitunas negras, orégano"
+    },
+    {
+      "nombre": "Palmitos",
+      "categoria": "pizza",
+      "precio_efectivo": 12500,
+      "precio_transferencia": 13000,
+      "descripcion": "salsa, muzzarella, palmitos, morrón, aceitunas negras, orégano"
+    },
+    {
+      "nombre": "Panceta y cheddar",
+      "categoria": "pizza",
+      "precio_efectivo": 12500,
+      "precio_transferencia": 13000,
+      "descripcion": "salsa, muzzarella, cheddar, panceta, morrón, aceitunas, orégano"
+    },
+    {
+      "nombre": "Hot dog",
+      "categoria": "pizza",
+      "precio_efectivo": 11000,
+      "precio_transferencia": 11500,
+      "descripcion": "salsa, muzzarella, salchichas, papas pay, aceitunas, orégano"
+    },
+    {
+      "nombre": "Cheddar y papas pay",
+      "categoria": "pizza",
+      "precio_efectivo": 11000,
+      "precio_transferencia": 11500,
+      "descripcion": "salsa, muzzarella, cheddar, aceitunas, papas pay, orégano"
+    },
+    {
+      "nombre": "Rúcula y parmesano",
+      "categoria": "pizza",
+      "precio_efectivo": 9500,
+      "precio_transferencia": 10000,
+      "descripcion": "salsa, muzzarella, rúcula, parmesano, aceitunas, orégano"
+    },
+    {
+      "nombre": "Napolitana c/jamón",
+      "categoria": "pizza",
+      "precio_efectivo": 11000,
+      "precio_transferencia": 11500,
+      "descripcion": "salsa, jamón, muzzarella, tomate, albahaca, ajo, aceitunas, orégano"
+    },
+    {
+      "nombre": "Carne",
+      "categoria": "empanada_comun",
+      "precio_efectivo": 2200,
+      "precio_transferencia": 2200
+    },
+    {
+      "nombre": "Pollo",
+      "categoria": "empanada_comun",
+      "precio_efectivo": 2200,
+      "precio_transferencia": 2200
+    },
+    {
+      "nombre": "Jamón y queso",
+      "categoria": "empanada_comun",
+      "precio_efectivo": 2200,
+      "precio_transferencia": 2200
+    },
+    {
+      "nombre": "Roquefort",
+      "categoria": "empanada_comun",
+      "precio_efectivo": 2200,
+      "precio_transferencia": 2200
+    },
+    {
+      "nombre": "Cebolla",
+      "categoria": "empanada_comun",
+      "precio_efectivo": 2200,
+      "precio_transferencia": 2200
+    },
+    {
+      "nombre": "Cebolla y roquefort",
+      "categoria": "empanada_comun",
+      "precio_efectivo": 2200,
+      "precio_transferencia": 2200
+    },
+    {
+      "nombre": "Panceta y ciruela",
+      "categoria": "empanada_comun",
+      "precio_efectivo": 2200,
+      "precio_transferencia": 2200
+    },
+    {
+      "nombre": "Espinaca",
+      "categoria": "empanada_comun",
+      "precio_efectivo": 2200,
+      "precio_transferencia": 2200
+    },
+    {
+      "nombre": "Roquefort y nuez",
+      "categoria": "empanada_comun",
+      "precio_efectivo": 2200,
+      "precio_transferencia": 2200
+    },
+    {
+      "nombre": "Calabresa",
+      "categoria": "empanada_comun",
+      "precio_efectivo": 2200,
+      "precio_transferencia": 2200
+    },
+    {
+      "nombre": "Cantimpalo",
+      "categoria": "empanada_comun",
+      "precio_efectivo": 2200,
+      "precio_transferencia": 2200
+    },
+    {
+      "nombre": "Capresse",
+      "categoria": "empanada_comun",
+      "precio_efectivo": 2200,
+      "precio_transferencia": 2200
+    },
+    {
+      "nombre": "Atún",
+      "categoria": "empanada_comun",
+      "precio_efectivo": 2200,
+      "precio_transferencia": 2200
+    },
+    {
+      "nombre": "Humita",
+      "categoria": "empanada_comun",
+      "precio_efectivo": 2200,
+      "precio_transferencia": 2200
+    },
+    {
+      "nombre": "Jamón, queso y ananá",
+      "categoria": "empanada_comun",
+      "precio_efectivo": 2200,
+      "precio_transferencia": 2200
+    },
+    {
+      "nombre": "Carne braseada",
+      "categoria": "empanada_especial",
+      "precio_efectivo": 2500,
+      "precio_transferencia": 2500
+    },
+    {
+      "nombre": "Cheeseburger",
+      "categoria": "empanada_especial",
+      "precio_efectivo": 2500,
+      "precio_transferencia": 2500
+    },
+    {
+      "nombre": "Bondiola",
+      "categoria": "empanada_especial",
+      "precio_efectivo": 2500,
+      "precio_transferencia": 2500
+    },
+    {
+      "nombre": "Fatay de carne",
+      "categoria": "fatay",
+      "precio_efectivo": 3500,
+      "precio_transferencia": 3500
+    },
+    {
+      "nombre": "Tiramisú",
+      "categoria": "postre",
+      "precio_efectivo": 6000,
+      "precio_transferencia": 6500,
+      "descripcion": "base de vainillas, café, queso mascarpone, crema de leche"
+    },
+    {
+      "nombre": "Chocotorta",
+      "categoria": "postre",
+      "precio_efectivo": 6000,
+      "precio_transferencia": 6500,
+      "descripcion": "base de chocolinas, café, queso crema, dulce de leche"
+    },
+    {
+      "nombre": "Matilda",
+      "categoria": "postre",
+      "precio_efectivo": 6000,
+      "precio_transferencia": 6500,
+      "descripcion": "base de bizcochuelo de chocolate, almíbar, crema bariloche"
+    },
+    {
+      "nombre": "Cheesecake",
+      "categoria": "postre",
+      "precio_efectivo": 6000,
+      "precio_transferencia": 6500,
+      "descripcion": "base de galletitas sabor vainilla, manteca, crema de leche, queso crema, mermelada de frutos rojos"
+    },
+    {
+      "nombre": "Chajá",
+      "categoria": "postre",
+      "precio_efectivo": 6000,
+      "precio_transferencia": 6500,
+      "descripcion": "base de bizcochuelo de vainilla, almíbar, dulce de leche, merengue, crema de leche, duraznos"
+    },
+    {
+      "nombre": "Oreo",
+      "categoria": "postre",
+      "precio_efectivo": 6000,
+      "precio_transferencia": 6500,
+      "descripcion": "base de galletitas oreo, dulce de leche, crema de leche"
+    },
+    {
+      "nombre": "Borracho",
+      "categoria": "postre",
+      "precio_efectivo": 6000,
+      "precio_transferencia": 6500,
+      "descripcion": "base de vainillas, moscato, postre de vainilla, postre de chocolate"
+    }
+  ]
+}
