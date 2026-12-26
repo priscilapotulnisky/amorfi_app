@@ -39,3 +39,31 @@ export function listarProductos(): Promise<Producto[]> {
 export function listarPromos(): Promise<Promo[]> {
   return api.obtener<Promo[]>('/promos')
 }
+
+/** Lo necesario para crear un producto. */
+export interface DatosDeProductoNuevo {
+  nombre: string
+  descripcion: string | null
+  categoria: Categoria
+  precio_efectivo: number
+  precio_transferencia: number
+}
+
+/** Lo que se puede cambiar de un producto (solo se manda lo que cambia). */
+export interface CambiosDeProducto {
+  nombre?: string
+  descripcion?: string // "" borra la descripción
+  precio_efectivo?: number
+  precio_transferencia?: number
+  activo?: boolean
+}
+
+/** Crea un producto (solo el administrador). */
+export function crearProducto(datos: DatosDeProductoNuevo): Promise<Producto> {
+  return api.crear<Producto>('/productos', datos)
+}
+
+/** Cambia los datos de un producto (solo el administrador). */
+export function modificarProducto(id: number, cambios: CambiosDeProducto): Promise<Producto> {
+  return api.modificar<Producto>(`/productos/${id}`, cambios)
+}

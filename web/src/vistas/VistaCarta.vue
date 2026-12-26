@@ -8,7 +8,9 @@ import { computed, onMounted, ref } from 'vue'
 import BaseAviso from '@/componentes/BaseAviso.vue'
 import BaseBoton from '@/componentes/BaseBoton.vue'
 import BaseCampo from '@/componentes/BaseCampo.vue'
+import FormularioProducto from '@/componentes/FormularioProducto.vue'
 import PreciosDeLaCarta from '@/componentes/PreciosDeLaCarta.vue'
+import { useSesion } from '@/almacenes/sesion'
 import { ErrorDeApi } from '@/servicios/api'
 import { listarProductos, listarPromos, type Producto, type Promo } from '@/servicios/catalogo'
 import { agruparProductos, filtrarPromos } from '@/utilidades/carta'
@@ -18,6 +20,18 @@ const promos = ref<Promo[]>([])
 const cargando = ref(true)
 const error = ref('')
 const busqueda = ref('')
+
+const sesion = useSesion()
+// La ventana del formulario: cerrada, para un producto nuevo, o para editar uno.
+const formulario = ref<{ producto?: Producto } | null>(null)
+
+/** Al guardar, la carta se actualiza sin volver a pedirla. */
+function alGuardar(guardado: Producto) {
+  const indice = productos.value.findIndex((p) => p.id === guardado.id)
+  if (indice === -1) productos.value.push(guardado)
+  else productos.value[indice] = guardado
+  formulario.value = null
+}
 
 const grupos = computed(() => agruparProductos(productos.value, busqueda.value))
 const promosVisibles = computed(() => filtrarPromos(promos.value, busqueda.value))
@@ -43,7 +57,10 @@ onMounted(cargar)
 
 <template>
   <div class="carta">
-    <h1 class="carta__titulo">Carta</h1>
+    <div class="carta__encabezado">
+      <h1 class="carta__titulo">Carta</h1>
+      <BaseBoton v-if="sesion.esAdministrador" @click="formulario = {}">Nuevo producto</BaseBoton>
+    </div>
 
     <BaseCampo v-model="busqueda" etiqueta="Buscar" tipo="search" />
 
@@ -81,6 +98,15 @@ onMounted(cargar)
               :efectivo="producto.precio_efectivo"
               :transferencia="producto.precio_transferencia"
             />
+            <button
+              v-if="sesion.esAdministrador"
+              type="button"
+              class="item__editar"
+              :aria-label="`Editar ${producto.nombre}`"
+              @click="formulario = { producto }"
+            >
+              Editar
+            </button>
           </li>
         </ul>
       </section>
@@ -109,6 +135,13 @@ onMounted(cargar)
         </ul>
       </section>
     </template>
+
+    <FormularioProducto
+      v-if="formulario"
+      :producto="formulario.producto"
+      @guardado="alGuardar"
+      @cerrar="formulario = null"
+    />
   </div>
 </template>
 
@@ -118,6 +151,14 @@ onMounted(cargar)
   flex-direction: column;
   gap: var(--espacio-5);
   max-width: 48rem;
+}
+
+.carta__encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-3);
 }
 
 .carta__titulo {
@@ -183,8 +224,24 @@ onMounted(cargar)
   font-size: var(--tamano-chico);
 }
 
-.item--desactivado {
+.item--desactivado .item__texto,
+.item--desactivado .precios {
   opacity: 0.55;
+}
+
+.item__editar {
+  min-height: 2.75rem;
+  padding: 0 var(--espacio-3);
+  background: none;
+  border: 2px solid var(--crema-borde);
+  border-radius: var(--redondeo);
+  font-size: var(--tamano-chico);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.item__editar:hover {
+  border-color: var(--texto-suave);
 }
 
 .item__etiqueta {

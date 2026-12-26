@@ -1,9 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia, type Pinia } from 'pinia'
 
+import { useSesion } from '@/almacenes/sesion'
 import VistaCarta from '@/vistas/VistaCarta.vue'
 
-import { errorDeApi, respuesta, simularFetch } from './ayudantes'
+import { ANA, errorDeApi, respuesta, simularFetch } from './ayudantes'
 
 const PRODUCTOS = [
   {
@@ -47,6 +49,19 @@ const PROMOS = [
   },
 ]
 
+let pinia: Pinia
+
+// Por defecto entra Ana, empleada. Las pruebas del administrador cambian el rol.
+beforeEach(() => {
+  pinia = createPinia()
+  setActivePinia(pinia)
+  useSesion().usuario = { ...ANA }
+})
+
+function montar() {
+  return mount(VistaCarta, { global: { plugins: [pinia] } })
+}
+
 enableAutoUnmount(afterEach)
 
 afterEach(() => {
@@ -55,7 +70,7 @@ afterEach(() => {
 
 async function montarConLaCarta() {
   simularFetch(respuesta(200, PRODUCTOS), respuesta(200, PROMOS))
-  const vista = mount(VistaCarta)
+  const vista = montar()
   await flushPromises()
   return vista
 }
@@ -114,7 +129,7 @@ describe('VistaCarta', () => {
       'fetch',
       vi.fn<typeof fetch>(() => new Promise(() => {})),
     )
-    const vista = mount(VistaCarta)
+    const vista = montar()
 
     expect(vista.get('[role="status"]').text()).toBe('Cargando la carta…')
   })
@@ -124,7 +139,7 @@ describe('VistaCarta', () => {
       errorDeApi(500, 'error_interno', 'Ocurrió un error inesperado.'),
       respuesta(200, PROMOS),
     )
-    const vista = mount(VistaCarta)
+    const vista = montar()
     await flushPromises()
 
     expect(vista.get('[role="alert"]').text()).toBe('Ocurrió un error inesperado.')
@@ -135,5 +150,51 @@ describe('VistaCarta', () => {
 
     expect(vista.find('[role="alert"]').exists()).toBe(false)
     expect(vista.findAll('.item')).toHaveLength(4)
+  })
+})
+
+describe('VistaCarta: lo del administrador', () => {
+  it('el empleado no ve los botones para crear ni editar', async () => {
+    const vista = await montarConLaCarta()
+
+    expect(vista.text()).not.toContain('Nuevo producto')
+    expect(vista.find('.item__editar').exists()).toBe(false)
+  })
+
+  it('el administrador crea un producto y aparece en la carta', async () => {
+    useSesion().usuario = { ...ANA, rol: 'administrador' }
+    const vista = await montarConLaCarta()
+
+    await vista
+      .findAll('button')
+      .find((b) => b.text() === 'Nuevo producto')!
+      .trigger('click')
+    expect(vista.find('dialog').exists()).toBe(true)
+
+    const nuevo = { ...PRODUCTOS[1], id: 4, nombre: 'Humita' }
+    vista.findComponent({ name: 'FormularioProducto' }).vm.$emit('guardado', nuevo)
+    await flushPromises()
+
+    expect(vista.find('dialog').exists()).toBe(false)
+    expect(vista.text()).toContain('Humita')
+  })
+
+  it('el administrador edita un producto y la carta se actualiza', async () => {
+    useSesion().usuario = { ...ANA, rol: 'administrador' }
+    const vista = await montarConLaCarta()
+
+    await vista.get('[aria-label="Editar Carne"]').trigger('click')
+    const formulario = vista.findComponent({ name: 'FormularioProducto' })
+    expect(formulario.props('producto')).toMatchObject({ id: 2, nombre: 'Carne' })
+
+    formulario.vm.$emit('guardado', {
+      ...PRODUCTOS[1],
+      precio_efectivo: 2400,
+      precio_transferencia: 2400,
+    })
+    await flushPromises()
+
+    expect(vista.text()).toContain('2.400')
+    expect(vista.findAll('.item')).toHaveLength(4) // no se duplicó
   })
 })

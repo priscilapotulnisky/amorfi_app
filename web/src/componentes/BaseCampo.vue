@@ -9,8 +9,17 @@ withDefaults(
     error?: string
     autocompletar?: string // el "autocomplete" del navegador (ej.: "username")
     requerido?: boolean
+    teclado?: 'text' | 'numeric' // en el celular, "numeric" abre el teclado de números
+    largoMaximo?: number
   }>(),
-  { tipo: 'text', error: undefined, autocompletar: 'off', requerido: false },
+  {
+    tipo: 'text',
+    error: undefined,
+    autocompletar: 'off',
+    requerido: false,
+    teclado: 'text',
+    largoMaximo: undefined,
+  },
 )
 
 const valor = defineModel<string>({ default: '' })
@@ -31,6 +40,8 @@ const idError = `${id}-error`
       :type="tipo"
       :autocomplete="autocompletar"
       :required="requerido"
+      :inputmode="teclado"
+      :maxlength="largoMaximo"
       :aria-invalid="error ? true : undefined"
       :aria-describedby="error ? idError : undefined"
     />
