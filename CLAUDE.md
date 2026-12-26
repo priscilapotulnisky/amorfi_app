@@ -87,6 +87,8 @@ rutas → servicios → repositorios → modelos
   Las promos 7 y 8 llevan empanadas comunes (cualquier combinación de gustos, nunca especiales).
   Las promos se guardan en la base: el administrador cambia sus precios o las desactiva.
   El descuento manual se aplica después de las promos.
+  En Vender también se eligen a mano: se elige la forma de cada pizza y los gustos de las
+  empanadas, se suma lo que llevan y la promo se detecta sola (como siempre, la más barata).
 - Postres: $6000 efectivo / $6500 transferencia. El resto, mismo precio en los dos medios.
 - Fatay (de carne): $3500, mismo precio en los dos medios.
 - Categoría "otro" para productos fijos fuera de la carta (bebidas, etc.).
@@ -130,7 +132,6 @@ Front: 8 Base y login · 9 Catálogo · 10 Ventas · 11 Stock y producción · 1
 
 13 Publicar
 
-**Estado:** Etapas 1 a 11 terminadas. La etapa 12 (Front: Historial, caja y usuarios) está hecha
-y se le están sumando correcciones pedidas con el uso: resumen del día en el inicio, vuelto,
-historial numerado en orden de llegada, pizzas a la piedra o al molde, pago con crédito, pedidos
-por cobrar y corregir ventas. Falta: elegir las promos a mano en Vender. Después sigue la etapa 13 (Publicar).
+**Estado:** Etapas 1 a 12 terminadas: la API y el front están completos (con las correcciones
+pedidas con el uso: vuelto, piedra o molde, crédito, pedidos por cobrar, corregir ventas y
+elegir promos). Sigue la etapa 13 (Publicar).
