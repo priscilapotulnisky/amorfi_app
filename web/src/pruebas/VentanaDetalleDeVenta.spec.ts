@@ -19,6 +19,7 @@ const VENTA: Venta = {
   total: 22000,
   pagado_efectivo: 12000,
   pagado_transferencia: 10000,
+  pagado_credito: 0,
   cliente: 'Juan',
   nota: 'sin aceitunas',
   anulada: false,

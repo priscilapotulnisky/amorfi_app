@@ -410,6 +410,7 @@ describe('VistaVender: cobrar', () => {
     total: 16000,
     pagado_efectivo: 16000,
     pagado_transferencia: 0,
+    pagado_credito: 0,
     cliente: null,
     nota: null,
     anulada: false,
@@ -467,6 +468,7 @@ describe('VistaVender: cobrar', () => {
         items: [{ tipo: 'producto', producto_id: 1, cantidad: 2, forma: 'piedra' }],
         pagado_efectivo: 16000,
         pagado_transferencia: 0,
+        pagado_credito: 0,
         descuento: 0,
         cliente: null,
         nota: null,
@@ -490,6 +492,64 @@ describe('VistaVender: cobrar', () => {
 
     const [venta] = llamadasA(fetch, 'POST /api/ventas')
     expect([venta.pagado_efectivo, venta.pagado_transferencia]).toEqual([0, 16000])
+  })
+
+  async function elegirCredito(vista: Vista) {
+    await vista
+      .findAll('[role=radio]')
+      .find((b) => b.text() === 'Crédito')!
+      .trigger('click')
+    await esperarElTotal()
+  }
+
+  it('con crédito, pide el total con esos precios y todo va con crédito', async () => {
+    const { vista, fetch } = await conUnPedido({ 'POST /api/ventas': respuesta(201, VENTA) })
+    // El botón muestra el precio de crédito: 8500 + 10%.
+    await elegirCredito(vista)
+    expect(botonDe(vista, 'Muzzarella').element.closest('.producto')!.textContent).toContain(
+      formatearPrecio(9350),
+    )
+
+    await cobrar(vista)
+
+    expect(llamadasA(fetch, 'POST /api/ventas/cotizar').at(-1).medio_de_precios).toBe('credito')
+    const [venta] = llamadasA(fetch, 'POST /api/ventas')
+    expect(venta.medio_de_precios).toBe('credito')
+    expect([venta.pagado_efectivo, venta.pagado_transferencia, venta.pagado_credito]).toEqual([
+      0, 0, 16000,
+    ])
+  })
+
+  it('con crédito, dividir: efectivo y transferencia, y el resto con crédito', async () => {
+    const { vista, fetch } = await conUnPedido({ 'POST /api/ventas': respuesta(201, VENTA) })
+    await elegirCredito(vista)
+
+    await vista.get('.cobro__interruptor input').setValue(true)
+    const [, efectivo, transferencia] = vista.findAll('.cobro input[inputmode=numeric]')
+    await efectivo!.setValue('10000')
+    await transferencia!.setValue('2000')
+    expect(vista.get('.cobro__resto').text()).toBe(`Con crédito: ${formatearPrecio(4000)}`)
+    // El vuelto, sobre la parte en efectivo.
+    await vista.get('.cobro__vuelto input').setValue('15000')
+    expect(vista.get('.cobro__vuelto-monto').text()).toBe(`Vuelto: ${formatearPrecio(5000)}`)
+
+    await cobrar(vista)
+
+    const [venta] = llamadasA(fetch, 'POST /api/ventas')
+    expect([venta.pagado_efectivo, venta.pagado_transferencia, venta.pagado_credito]).toEqual([
+      10000, 2000, 4000,
+    ])
+  })
+
+  it('con crédito, dividir: si no queda nada para el crédito, no deja cobrar', async () => {
+    const { vista } = await conUnPedido()
+    await elegirCredito(vista)
+
+    await vista.get('.cobro__interruptor input').setValue(true)
+    await vista.findAll('.cobro input[inputmode=numeric]')[1]!.setValue('16000')
+
+    expect(vista.text()).toContain('el resto va con crédito')
+    expect(botonCobrar(vista).attributes('disabled')).toBeDefined()
   })
 
   it('dividir el pago: lo que no va en efectivo va por transferencia', async () => {

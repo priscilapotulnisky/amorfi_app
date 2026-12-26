@@ -8,10 +8,15 @@ import { onBeforeUnmount, ref, watch } from 'vue'
 
 import BaseAviso from '@/componentes/BaseAviso.vue'
 import CobroDelPedido from '@/componentes/CobroDelPedido.vue'
-import { nombreDeLinea, precioSegunMedio, usePedido, type LineaDelPedido } from '@/almacenes/pedido'
+import {
+  conRecargoDeCredito,
+  nombreDeLinea,
+  precioSegunMedio,
+  usePedido,
+  type LineaDelPedido,
+} from '@/almacenes/pedido'
 import { ErrorDeApi } from '@/servicios/api'
-import type { MedioDePago } from '@/servicios/caja'
-import { cotizarVenta, type Cotizacion, type Venta } from '@/servicios/ventas'
+import { cotizarVenta, type Cotizacion, type MedioDePrecios, type Venta } from '@/servicios/ventas'
 import { formatearPrecio } from '@/utilidades/formato'
 
 const props = defineProps<{ stock: Map<number, number> }>()
@@ -25,9 +30,11 @@ const cotizacion = ref<Cotizacion | null>(null)
 const calculando = ref(false)
 const error = ref('')
 
-const MEDIOS: { medio: MedioDePago; texto: string }[] = [
+// Crédito: los precios de transferencia + 10% (todo el pedido).
+const MEDIOS: { medio: MedioDePrecios; texto: string }[] = [
   { medio: 'efectivo', texto: 'Efectivo' },
   { medio: 'transferencia', texto: 'Transferencia' },
+  { medio: 'credito', texto: 'Crédito' },
 ]
 
 /**
@@ -50,7 +57,11 @@ function importe(linea: LineaDelPedido, indice: number): string {
   if (calculado) return formatearPrecio(calculado.subtotal)
   if (linea.tipo === 'producto')
     return formatearPrecio(precioSegunMedio(linea.producto, pedido.medio) * linea.cantidad)
-  if (linea.tipo === 'libre') return formatearPrecio(linea.precio * linea.cantidad)
+  if (linea.tipo === 'libre') {
+    // Con crédito, el ítem libre también lleva el 10%.
+    const precio = pedido.medio === 'credito' ? conRecargoDeCredito(linea.precio) : linea.precio
+    return formatearPrecio(precio * linea.cantidad)
+  }
   return '…'
 }
 
@@ -230,7 +241,7 @@ onBeforeUnmount(() => clearTimeout(temporizador))
 
 .medios {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   padding: var(--espacio-1);
   background: var(--crema);
   border-radius: var(--redondeo);

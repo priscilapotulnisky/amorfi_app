@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 
-import { nombreDeLinea, precioSegunMedio, usePedido } from '@/almacenes/pedido'
+import { conRecargoDeCredito, nombreDeLinea, precioSegunMedio, usePedido } from '@/almacenes/pedido'
 import type { Producto } from '@/servicios/catalogo'
 
 const MUZZA: Producto = {
@@ -78,6 +78,15 @@ describe('el pedido', () => {
   it('el precio depende del medio', () => {
     expect(precioSegunMedio(MUZZA, 'efectivo')).toBe(8000)
     expect(precioSegunMedio(MUZZA, 'transferencia')).toBe(8500)
+    // Crédito: el de transferencia + 10%.
+    expect(precioSegunMedio(MUZZA, 'credito')).toBe(9350)
+  })
+
+  it('el recargo del crédito es el 10%, redondeado al peso (como la API)', () => {
+    expect(conRecargoDeCredito(2200)).toBe(2420)
+    expect(conRecargoDeCredito(23500)).toBe(25850)
+    expect(conRecargoDeCredito(15)).toBe(17) // 16,5 redondea hacia arriba
+    expect(conRecargoDeCredito(14)).toBe(15) // 15,4 -> 15
   })
 })
 

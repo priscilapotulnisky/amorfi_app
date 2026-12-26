@@ -2,6 +2,9 @@
 import { api, type Pagina } from './api'
 import type { MedioDePago } from './caja'
 
+/** Con qué precios se cobra una venta. Crédito: el de transferencia + 10%. */
+export type MedioDePrecios = MedioDePago | 'credito'
+
 /** Un ítem del pedido, como lo espera la API. */
 /** Cómo se hace una pizza (mismo precio de las dos formas). */
 export type FormaDePizza = 'piedra' | 'molde'
@@ -38,7 +41,7 @@ export interface PromoAplicada {
 
 /** Cuánto sale un pedido, con las promos y el descuento manual ya aplicados. */
 export interface Cotizacion {
-  medio_de_precios: MedioDePago
+  medio_de_precios: MedioDePrecios
   subtotal: number
   descuento_promos: number
   descuento: number
@@ -49,7 +52,7 @@ export interface Cotizacion {
 
 /** Cuánto sale el pedido, sin guardar nada (para saber cuánto cobrar). */
 export function cotizarVenta(
-  medio_de_precios: MedioDePago,
+  medio_de_precios: MedioDePrecios,
   items: ItemPedido[],
   descuento = 0,
 ): Promise<Cotizacion> {
@@ -58,10 +61,11 @@ export function cotizarVenta(
 
 /** Lo necesario para registrar una venta. */
 export interface DatosDeVenta {
-  medio_de_precios: MedioDePago
+  medio_de_precios: MedioDePrecios
   items: ItemPedido[]
   pagado_efectivo: number
-  pagado_transferencia: number // las dos partes suman el total
+  pagado_transferencia: number
+  pagado_credito: number // las tres partes suman el total
   descuento: number
   cliente: string | null
   nota: string | null
@@ -77,13 +81,14 @@ export interface Venta {
   creada_en: string
   usuario_id: number
   caja_id: number
-  medio_de_precios: MedioDePago
+  medio_de_precios: MedioDePrecios
   subtotal: number
   descuento_promos: number
   descuento: number
   total: number
   pagado_efectivo: number
   pagado_transferencia: number
+  pagado_credito: number
   cliente: string | null
   nota: string | null
   anulada: boolean

@@ -31,6 +31,7 @@ function venta(cambios: Partial<Venta> = {}): Venta {
     total: 1000,
     pagado_efectivo: 1000,
     pagado_transferencia: 0,
+    pagado_credito: 0,
     cliente: null,
     nota: null,
     anulada: false,

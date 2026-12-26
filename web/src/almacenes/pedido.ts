@@ -5,9 +5,8 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 
-import type { MedioDePago } from '@/servicios/caja'
 import type { Producto } from '@/servicios/catalogo'
-import type { FormaDePizza, ItemPedido } from '@/servicios/ventas'
+import type { FormaDePizza, ItemPedido, MedioDePrecios } from '@/servicios/ventas'
 import { nombreConForma } from '@/utilidades/carta'
 import { leerMonto } from '@/utilidades/productos'
 
@@ -33,14 +32,24 @@ export function nombreDeLinea(linea: LineaDelPedido): string {
   return nombreConForma(nombre, linea.forma)
 }
 
-/** El precio de un producto según cómo se cobra. */
-export function precioSegunMedio(producto: Producto, medio: MedioDePago): number {
-  return medio === 'efectivo' ? producto.precio_efectivo : producto.precio_transferencia
+/**
+ * El precio de transferencia + el 10% del crédito, redondeado al peso (la misma cuenta
+ * que hace la API). Ej.: $8500 -> $9350.
+ */
+export function conRecargoDeCredito(precio: number): number {
+  return Math.floor((precio * 110 + 50) / 100)
+}
+
+/** El precio de un producto según cómo se cobra (con crédito: transferencia + 10%). */
+export function precioSegunMedio(producto: Producto, medio: MedioDePrecios): number {
+  if (medio === 'efectivo') return producto.precio_efectivo
+  if (medio === 'credito') return conRecargoDeCredito(producto.precio_transferencia)
+  return producto.precio_transferencia
 }
 
 export const usePedido = defineStore('pedido', () => {
   const lineas = ref<LineaDelPedido[]>([])
-  const medio = ref<MedioDePago>('efectivo')
+  const medio = ref<MedioDePrecios>('efectivo')
   // Lo que se escribió en el descuento, el cliente y la nota (todo opcional).
   const descuentoEscrito = ref('')
   const cliente = ref('')

@@ -20,6 +20,7 @@ function venta(id: number, cambios: Record<string, unknown> = {}) {
     total: 16000,
     pagado_efectivo: 16000,
     pagado_transferencia: 0,
+    pagado_credito: 0,
     cliente: null,
     nota: null,
     anulada: false,

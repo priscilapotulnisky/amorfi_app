@@ -3,7 +3,8 @@
  * Cobrar el pedido: el descuento (opcional), cómo se paga, el cliente y la nota
  * (opcionales) y el botón que registra la venta.
  * Por defecto se paga todo con el medio elegido; "Dividir el pago" deja poner cuánto
- * va en efectivo y el resto va por transferencia.
+ * va en efectivo y el resto va por transferencia. Con precios de crédito, lo que se
+ * escribe en efectivo y en transferencia, y el resto va con crédito.
  * Si hay una parte en efectivo, "Paga con" calcula el vuelto (solo se muestra, no se guarda).
  */
 import { computed, ref } from 'vue'
@@ -14,9 +15,8 @@ import BaseCampo from '@/componentes/BaseCampo.vue'
 import { usePedido } from '@/almacenes/pedido'
 import { ErrorDeApi } from '@/servicios/api'
 import { registrarVenta, type Cotizacion, type Venta } from '@/servicios/ventas'
-import { calcularVuelto } from '@/utilidades/cobro'
+import { calcularVuelto, repartirPagos } from '@/utilidades/cobro'
 import { formatearPrecio } from '@/utilidades/formato'
-import { leerMonto } from '@/utilidades/productos'
 
 const props = defineProps<{
   cotizacion: Cotizacion | null
@@ -31,29 +31,23 @@ const LARGO_MAXIMO_NOTA = 300
 const pedido = usePedido()
 const dividir = ref(false)
 const efectivoEscrito = ref('')
+const transferenciaEscrita = ref('') // solo con crédito
 const pagaConEscrito = ref('')
 const cobrando = ref(false)
 const error = ref('')
 
 const total = computed(() => props.cotizacion?.total ?? 0)
 
-/** Cuánto se paga en cada medio, o null si lo escrito no cierra. */
-const pagos = computed(() => {
-  if (!dividir.value) {
-    return pedido.medio === 'efectivo'
-      ? { efectivo: total.value, transferencia: 0 }
-      : { efectivo: 0, transferencia: total.value }
-  }
-  const efectivo = leerMonto(efectivoEscrito.value)
-  if (efectivo === null || efectivo > total.value) return null
-  return { efectivo, transferencia: total.value - efectivo }
-})
+const conCredito = computed(() => pedido.medio === 'credito')
 
-const errorDelPago = computed(() =>
-  dividir.value && efectivoEscrito.value.trim() && !pagos.value
-    ? `Un monto en pesos, hasta ${formatearPrecio(total.value)}.`
-    : undefined,
+/** Cuánto se paga en cada medio (o null si lo escrito no cierra) y los errores. */
+const reparto = computed(() =>
+  repartirPagos(pedido.medio, total.value, dividir.value, {
+    efectivo: efectivoEscrito.value,
+    transferencia: transferenciaEscrita.value,
+  }),
 )
+const pagos = computed(() => reparto.value.pagos)
 
 /** "Paga con" aparece solo si hay algo que cobrar en efectivo. */
 const enEfectivo = computed(() => pagos.value?.efectivo ?? 0)
@@ -81,6 +75,7 @@ async function cobrar() {
       items: pedido.itemsParaLaApi,
       pagado_efectivo: pagos.value.efectivo,
       pagado_transferencia: pagos.value.transferencia,
+      pagado_credito: pagos.value.credito,
       descuento: pedido.descuento ?? 0,
       cliente: pedido.cliente.trim() || null,
       nota: pedido.nota.trim() || null,
@@ -89,6 +84,7 @@ async function cobrar() {
     pedido.reiniciar()
     dividir.value = false
     efectivoEscrito.value = ''
+    transferenciaEscrita.value = ''
     pagaConEscrito.value = ''
     emit('vendida', venta, vueltoADar)
   } catch (e) {
@@ -112,19 +108,31 @@ async function cobrar() {
 
     <label class="cobro__interruptor">
       <input v-model="dividir" type="checkbox" />
-      <span>Dividir el pago (parte en efectivo y parte por transferencia)</span>
+      <span v-if="conCredito">
+        Dividir el pago (parte en efectivo o transferencia y el resto con crédito)
+      </span>
+      <span v-else>Dividir el pago (parte en efectivo y parte por transferencia)</span>
     </label>
 
     <div v-if="dividir" class="cobro__division">
       <BaseCampo
         v-model="efectivoEscrito"
-        etiqueta="En efectivo"
+        :etiqueta="conCredito ? 'En efectivo (opcional)' : 'En efectivo'"
         teclado="numeric"
-        :error="errorDelPago"
+        :error="reparto.errores.efectivo"
+      />
+      <BaseCampo
+        v-if="conCredito"
+        v-model="transferenciaEscrita"
+        etiqueta="Por transferencia (opcional)"
+        teclado="numeric"
+        :error="reparto.errores.transferencia"
       />
       <p class="cobro__resto">
-        Por transferencia:
-        <strong>{{ pagos ? formatearPrecio(pagos.transferencia) : '—' }}</strong>
+        {{ conCredito ? 'Con crédito:' : 'Por transferencia:' }}
+        <strong>{{
+          pagos ? formatearPrecio(conCredito ? pagos.credito : pagos.transferencia) : '—'
+        }}</strong>
       </p>
     </div>
 
