@@ -5,6 +5,7 @@
   Sin caja abierta no se cobra: muestra el formulario para abrirla, pero igual deja armar
   y guardar pedidos sin cobrar (ej.: los que llegan por WhatsApp antes de abrir).
   Al cobrar o guardar, avisa que salió bien y actualiza el stock y los pedidos por cobrar.
+  Si se llega desde "Corregir" del historial, pone esa venta (ya anulada) en pantalla.
 */
 import { computed, onMounted, ref } from 'vue'
 
@@ -21,7 +22,7 @@ import { listarProductos, type Producto } from '@/servicios/catalogo'
 import { consultarStock, type StockDeProducto } from '@/servicios/stock'
 import { listarPedidosPendientes, type Pedido } from '@/servicios/pedidos'
 import type { Venta } from '@/servicios/ventas'
-import { formatearPrecio } from '@/utilidades/formato'
+import { formatearHora, formatearPrecio } from '@/utilidades/formato'
 
 const caja = ref<Caja | null>(null)
 const productos = ref<Producto[]>([])
@@ -39,6 +40,8 @@ const ultimoPedido = ref<Pedido | null>(null)
 const itemsAfuera = ref(0)
 
 const pedido = usePedido()
+// La venta que se está corrigiendo (ya anulada), para recordarlo hasta cobrarla de nuevo.
+const corrigiendo = ref<Venta | null>(null)
 
 // El administrador recibe también los desactivados: esos no se venden.
 const activos = computed(() => productos.value.filter((p) => p.activo))
@@ -69,7 +72,17 @@ async function intentar(accion: () => Promise<void>) {
 function cargar() {
   return intentar(async () => {
     ;[caja.value] = await Promise.all([consultarCajaAbierta(), cargarProductos()])
+    ponerLaVentaACorregir()
   })
+}
+
+/** Si se llegó desde "Corregir", pone esa venta en pantalla (con la carta ya cargada). */
+function ponerLaVentaACorregir() {
+  const venta = pedido.ventaACorregir
+  if (!venta) return
+  pedido.ventaACorregir = null
+  corrigiendo.value = venta
+  itemsAfuera.value = pedido.cargarVenta(venta, activos.value)
 }
 
 function alAbrirLaCaja(abierta: Caja) {
@@ -79,6 +92,7 @@ function alAbrirLaCaja(abierta: Caja) {
 /** Después de vender, guardar o cancelar: el stock y los pedidos por cobrar cambiaron. */
 async function actualizarStock() {
   itemsAfuera.value = 0
+  corrigiendo.value = null
   try {
     ;[stockActual.value, pendientes.value] = await Promise.all([
       consultarStock(),
@@ -106,6 +120,7 @@ function alGuardar(guardado: Pedido) {
 function alAbrirUnPedido(guardado: Pedido) {
   ultimaVenta.value = null
   ultimoPedido.value = null
+  corrigiendo.value = null
   itemsAfuera.value = pedido.cargarPedido(guardado, activos.value)
 }
 
@@ -147,6 +162,11 @@ onMounted(cargar)
         Pedido #{{ ultimoPedido.id }} guardado sin cobrar{{
           ultimoPedido.cliente ? ` · ${ultimoPedido.cliente}` : ''
         }}
+      </BaseAviso>
+      <BaseAviso v-if="corrigiendo" tipo="info">
+        Corrigiendo la venta de las {{ formatearHora(corrigiendo.creada_en) }} ({{
+          formatearPrecio(corrigiendo.total)
+        }}): ya quedó anulada. Cambiá lo que haga falta y cobrala de nuevo.
       </BaseAviso>
       <BaseAviso v-if="itemsAfuera" tipo="error">
         {{ itemsAfuera === 1 ? 'Un ítem quedó afuera' : `${itemsAfuera} ítems quedaron afuera` }}

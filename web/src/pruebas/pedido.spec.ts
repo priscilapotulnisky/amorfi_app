@@ -1,9 +1,16 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 
-import { conRecargoDeCredito, nombreDeLinea, precioSegunMedio, usePedido } from '@/almacenes/pedido'
+import {
+  conRecargoDeCredito,
+  nombreDeLinea,
+  precioSegunMedio,
+  sinRecargoDeCredito,
+  usePedido,
+} from '@/almacenes/pedido'
 import type { Producto } from '@/servicios/catalogo'
 import type { Pedido } from '@/servicios/pedidos'
+import type { Venta } from '@/servicios/ventas'
 
 const MUZZA: Producto = {
   id: 1,
@@ -250,5 +257,60 @@ describe('un pedido por cobrar', () => {
 
     expect(pedido.pedidoGuardado).toBeNull()
     expect(pedido.vacio).toBe(true)
+  })
+})
+
+describe('corregir una venta', () => {
+  it('sacarle el 10% del crédito es la cuenta al revés', () => {
+    for (const precio of [500, 1234, 8500, 2201, 99999]) {
+      expect(sinRecargoDeCredito(conRecargoDeCredito(precio))).toBe(precio)
+    }
+  })
+
+  it('se carga con el medio, el descuento, el cliente y la nota', () => {
+    const venta = {
+      id: 9,
+      medio_de_precios: 'credito',
+      descuento: 1000,
+      cliente: 'Juan',
+      nota: null,
+      items: [
+        {
+          id: 1,
+          tipo: 'producto',
+          producto_id: 1,
+          segundo_producto_id: null,
+          nombre: 'Muzzarella',
+          forma: 'molde',
+          cantidad: 1,
+          precio_unitario: 9350,
+          subtotal: 9350,
+        },
+        {
+          id: 2,
+          tipo: 'libre',
+          producto_id: null,
+          segundo_producto_id: null,
+          nombre: 'Baño',
+          forma: null,
+          cantidad: 2,
+          precio_unitario: 550,
+          subtotal: 1100,
+        },
+      ],
+    } as Venta
+    const pedido = usePedido()
+    pedido.sumar(CARNE)
+
+    expect(pedido.cargarVenta(venta, [MUZZA])).toBe(0)
+
+    expect(pedido.medio).toBe('credito')
+    expect([pedido.descuentoEscrito, pedido.cliente, pedido.nota]).toEqual(['1000', 'Juan', ''])
+    expect(pedido.pedidoGuardado).toBeNull()
+    expect(pedido.itemsParaLaApi).toEqual([
+      { tipo: 'producto', producto_id: 1, cantidad: 1, forma: 'molde' },
+      // El ítem libre vuelve con su precio sin el recargo (el recargo se suma al cobrar).
+      { tipo: 'libre', nombre: 'Baño', precio: 500, cantidad: 2 },
+    ])
   })
 })

@@ -1,5 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia, type Pinia } from 'pinia'
+import { routerKey } from 'vue-router'
+
+import { usePedido } from '@/almacenes/pedido'
 
 import { formatearPrecio } from '@/utilidades/formato'
 import { hoyEnArgentina } from '@/utilidades/historial'
@@ -48,6 +52,16 @@ function pagina(ventas: unknown[], total = ventas.length, numero = 1) {
   return { resultados: ventas, total, pagina: numero, por_pagina: 50 }
 }
 
+let pinia: Pinia
+// "Corregir" lleva a Vender: alcanza con ver a dónde se pidió ir.
+let router: { push: ReturnType<typeof vi.fn<(destino: unknown) => Promise<void>>> }
+
+beforeEach(() => {
+  pinia = createPinia()
+  setActivePinia(pinia)
+  router = { push: vi.fn<(destino: unknown) => Promise<void>>() }
+})
+
 enableAutoUnmount(afterEach)
 
 afterEach(() => {
@@ -55,7 +69,9 @@ afterEach(() => {
 })
 
 async function montar() {
-  const vista = mount(VistaHistorial)
+  const vista = mount(VistaHistorial, {
+    global: { plugins: [pinia], provide: { [routerKey as symbol]: router } },
+  })
   await flushPromises()
   return vista
 }
@@ -139,6 +155,26 @@ describe('VistaHistorial', () => {
     await flushPromises()
 
     expect(vista.find('dialog').exists()).toBe(false)
+    expect(vista.get('button.venta').classes()).toContain('venta--anulada')
+  })
+
+  it('"Corregir" la anula y la lleva a Vender', async () => {
+    const anulada = venta(1, { anulada: true, anulada_en: '2026-12-26T23:50:00Z' })
+    simularFetch(respuesta(200, pagina([venta(1)])), respuesta(200, anulada))
+    const vista = await montar()
+
+    await vista.get('button.venta').trigger('click')
+    const enLaVentana = (texto: string) =>
+      vista
+        .get('dialog')
+        .findAll('button')
+        .find((b) => b.text() === texto)!
+    await enLaVentana('Corregir').trigger('click')
+    await enLaVentana('Sí, corregir').trigger('click')
+    await flushPromises()
+
+    expect(usePedido().ventaACorregir).toEqual(anulada)
+    expect(router.push).toHaveBeenCalledWith({ name: 'vender' })
     expect(vista.get('button.venta').classes()).toContain('venta--anulada')
   })
 

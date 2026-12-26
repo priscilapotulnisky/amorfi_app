@@ -1,8 +1,10 @@
 <script setup lang="ts">
 /**
  * El detalle de una venta: qué se vendió y a cuánto, las promos, el descuento, cómo se
- * pagó, el cliente y la nota. Deja anularla (con confirmación, en la misma ventana).
- * La API la rechaza si su caja ya se cerró: se muestra el motivo.
+ * pagó, el cliente y la nota. Deja anularla o corregirla (con confirmación, en la misma
+ * ventana). Corregir = anularla y cargarla en Vender para cobrarla de nuevo con los cambios
+ * (de eso se encarga quien abre la ventana). La API rechaza las dos si su caja ya se
+ * cerró: se muestra el motivo.
  */
 import { ref } from 'vue'
 
@@ -14,8 +16,11 @@ import { anularVenta, type MedioDePrecios, type Venta } from '@/servicios/ventas
 import { nombreConForma } from '@/utilidades/carta'
 import { formatearFechaYHora, formatearPrecio } from '@/utilidades/formato'
 
-const props = defineProps<{ venta: Venta }>()
-const emit = defineEmits<{ anulada: [venta: Venta]; cerrar: [] }>()
+const props = defineProps<{
+  venta: Venta
+  hayPedidoEnPantalla?: boolean // algo a medio armar en Vender: corregir lo pisaría
+}>()
+const emit = defineEmits<{ anulada: [venta: Venta]; corregida: [venta: Venta]; cerrar: [] }>()
 
 const PRECIOS_DE: Record<MedioDePrecios, string> = {
   efectivo: 'efectivo',
@@ -23,18 +28,22 @@ const PRECIOS_DE: Record<MedioDePrecios, string> = {
   credito: 'crédito',
 }
 
-const confirmando = ref(false)
+// Qué se está por confirmar: anular la venta o corregirla (null: nada).
+const confirmando = ref<'anular' | 'corregir' | null>(null)
 const anulando = ref(false)
 const error = ref('')
 
 async function anular() {
+  const corregir = confirmando.value === 'corregir'
   error.value = ''
   anulando.value = true
   try {
-    emit('anulada', await anularVenta(props.venta.id))
+    const anulada = await anularVenta(props.venta.id)
+    if (corregir) emit('corregida', anulada)
+    else emit('anulada', anulada)
   } catch (e) {
     error.value = e instanceof ErrorDeApi ? e.message : 'No se pudo anular la venta.'
-    confirmando.value = false
+    confirmando.value = null
   } finally {
     anulando.value = false
   }
@@ -121,21 +130,38 @@ async function anular() {
       <BaseAviso v-if="error" tipo="error">{{ error }}</BaseAviso>
 
       <div v-if="confirmando" class="detalle__confirmacion" role="group" aria-label="Confirmar">
-        <p>
+        <p v-if="confirmando === 'anular'">
           ¿Anular esta venta de <strong>{{ formatearPrecio(venta.total) }}</strong>? Deja de contar
           en la caja y lo que llevaba stock vuelve al stock.
         </p>
+        <p v-else>
+          ¿Corregir esta venta de <strong>{{ formatearPrecio(venta.total) }}</strong>? Se anula
+          (queda registrada como anulada y el stock vuelve) y se carga en Vender para cambiar lo que
+          haga falta y cobrarla de nuevo.
+        </p>
         <div class="detalle__acciones">
-          <BaseBoton variante="secundario" @click="confirmando = false">Volver</BaseBoton>
+          <BaseBoton variante="secundario" @click="confirmando = null">Volver</BaseBoton>
           <BaseBoton variante="peligro" :cargando="anulando" @click="anular">
-            Sí, anular
+            {{ confirmando === 'anular' ? 'Sí, anular' : 'Sí, corregir' }}
           </BaseBoton>
         </div>
       </div>
 
-      <div v-else class="detalle__acciones">
-        <BaseBoton v-if="!venta.anulada" variante="peligro" @click="confirmando = true">
+      <p v-else-if="!venta.anulada && hayPedidoEnPantalla" class="detalle__nota">
+        Para corregirla, primero guardá, cobrá o vaciá el pedido que está en Vender.
+      </p>
+
+      <div v-if="!confirmando" class="detalle__acciones">
+        <BaseBoton v-if="!venta.anulada" variante="peligro" @click="confirmando = 'anular'">
           Anular venta
+        </BaseBoton>
+        <BaseBoton
+          v-if="!venta.anulada"
+          variante="secundario"
+          :deshabilitado="hayPedidoEnPantalla"
+          @click="confirmando = 'corregir'"
+        >
+          Corregir
         </BaseBoton>
         <BaseBoton variante="secundario" @click="emit('cerrar')">Cerrar</BaseBoton>
       </div>

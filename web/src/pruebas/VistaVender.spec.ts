@@ -959,3 +959,44 @@ describe('VistaVender: la lista de pedidos por cobrar', () => {
     expect(vista.find('.por-cobrar').exists()).toBe(false)
   })
 })
+
+describe('VistaVender: corregir una venta', () => {
+  it('pone en pantalla la venta que se está corrigiendo y lo recuerda', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    simularApi({
+      'GET /api/caja': respuesta(200, CAJA),
+      'POST /api/ventas/cotizar': () => respuesta(200, cotizacion(16500)),
+    })
+    usePedido().ventaACorregir = {
+      id: 9,
+      creada_en: '2026-12-26T23:35:00Z', // 20:35 en Argentina
+      medio_de_precios: 'transferencia',
+      total: 17000,
+      descuento: 0,
+      cliente: 'Juan',
+      nota: null,
+      items: [
+        {
+          id: 1,
+          tipo: 'producto',
+          producto_id: 1,
+          segundo_producto_id: null,
+          nombre: 'Muzzarella',
+          forma: 'piedra',
+          cantidad: 2,
+          precio_unitario: 8500,
+          subtotal: 17000,
+        },
+      ],
+    } as never
+    const vista = await montar()
+
+    const pedido = usePedido()
+    expect(pedido.ventaACorregir).toBeNull()
+    expect(pedido.medio).toBe('transferencia')
+    expect(pedido.unidadesDe(1, 'piedra')).toBe(2)
+    expect(vista.text()).toContain(
+      `Corrigiendo la venta de las 20:35 (${formatearPrecio(17000)}): ya quedó anulada.`,
+    )
+  })
+})

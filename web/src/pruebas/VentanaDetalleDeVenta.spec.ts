@@ -58,8 +58,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function montar(venta: Venta = VENTA) {
-  return mount(VentanaDetalleDeVenta, { props: { venta } })
+function montar(venta: Venta = VENTA, hayPedidoEnPantalla = false) {
+  return mount(VentanaDetalleDeVenta, { props: { venta, hayPedidoEnPantalla } })
 }
 
 function boton(vista: ReturnType<typeof montar>, texto: string) {
@@ -98,6 +98,30 @@ describe('VentanaDetalleDeVenta', () => {
     const pedido = llamada(fetch, 0)
     expect([pedido.metodo, pedido.direccion]).toEqual(['POST', '/api/ventas/9/anular'])
     expect(vista.emitted('anulada')).toEqual([[anulada]])
+  })
+
+  it('corregir pide confirmación, la anula y avisa que es para corregirla', async () => {
+    const anulada = { ...VENTA, anulada: true, anulada_en: '2026-12-26T23:50:00Z' }
+    const fetch = simularFetch(respuesta(200, anulada))
+    const vista = montar()
+
+    await boton(vista, 'Corregir')!.trigger('click')
+    expect(fetch).not.toHaveBeenCalled()
+    expect(vista.text()).toContain('¿Corregir esta venta')
+
+    await boton(vista, 'Sí, corregir')!.trigger('click')
+    await flushPromises()
+
+    expect(llamada(fetch, 0).direccion).toBe('/api/ventas/9/anular')
+    expect(vista.emitted('corregida')).toEqual([[anulada]])
+    expect(vista.emitted('anulada')).toBeUndefined()
+  })
+
+  it('con un pedido a medio armar en Vender, no deja corregir', () => {
+    const vista = montar(VENTA, true)
+
+    expect(boton(vista, 'Corregir')!.attributes('disabled')).toBeDefined()
+    expect(vista.text()).toContain('primero guardá, cobrá o vaciá')
   })
 
   it('"Volver" cancela la anulación', async () => {
@@ -142,5 +166,6 @@ describe('VentanaDetalleDeVenta', () => {
 
     expect(vista.text()).toContain('Anulada el')
     expect(boton(vista, 'Anular venta')).toBeUndefined()
+    expect(boton(vista, 'Corregir')).toBeUndefined()
   })
 })

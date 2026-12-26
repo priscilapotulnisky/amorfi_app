@@ -3,14 +3,17 @@
  * Las ventas de un día (hoy, por defecto) o de una caja, en orden de llegada y numeradas
  * (1, 2, 3…) para ver rápido cuántas van. Las anuladas se ven tachadas y conservan su
  * número, así los de las demás no se corren. Si hay muchas, llegan de a páginas con "Ver más".
- * Al tocar una, se abre su detalle (y desde ahí se puede anular).
+ * Al tocar una, se abre su detalle (y desde ahí se puede anular o corregir: corregir la
+ * anula y la lleva a Vender para cobrarla de nuevo).
  */
 import { onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 
 import BaseAviso from '@/componentes/BaseAviso.vue'
 import BaseBoton from '@/componentes/BaseBoton.vue'
 import BaseCampo from '@/componentes/BaseCampo.vue'
 import VentanaDetalleDeVenta from '@/componentes/VentanaDetalleDeVenta.vue'
+import { usePedido } from '@/almacenes/pedido'
 import { ErrorDeApi } from '@/servicios/api'
 import type { Caja } from '@/servicios/caja'
 import { listarVentas, type Venta } from '@/servicios/ventas'
@@ -22,6 +25,9 @@ const props = defineProps<{ caja?: Caja | null }>()
 const emit = defineEmits<{ quitarCaja: [] }>()
 
 const POR_PAGINA = 50
+
+const router = useRouter()
+const pedido = usePedido()
 
 const dia = ref(hoyEnArgentina())
 const ventas = ref<Venta[]>([])
@@ -38,6 +44,13 @@ function alAnular(anulada: Venta) {
   const indice = ventas.value.findIndex((v) => v.id === anulada.id)
   if (indice !== -1) ventas.value[indice] = anulada
   elegida.value = null
+}
+
+/** Ya anulada: Vender la pone en pantalla (con la carta) para cobrarla de nuevo. */
+function alCorregir(anulada: Venta) {
+  alAnular(anulada)
+  pedido.ventaACorregir = anulada
+  return router.push({ name: 'vender' })
 }
 
 // Cada carga lleva un número: si se cambia de día antes de que llegue la respuesta
@@ -167,7 +180,9 @@ onMounted(cargar)
     <VentanaDetalleDeVenta
       v-if="elegida"
       :venta="elegida"
+      :hay-pedido-en-pantalla="!pedido.vacio"
       @anulada="alAnular"
+      @corregida="alCorregir"
       @cerrar="elegida = null"
     />
   </div>
