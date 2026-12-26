@@ -17,11 +17,14 @@ def agregar(gasto: Gasto) -> Gasto:
     return gasto
 
 
-def totales_por_medio(caja_id: int) -> dict[MedioDePago, int]:
-    """Cuánto se gastó en cada medio en esa caja, sin los gastos anulados."""
+def totales_por_caja(ids_de_cajas: set[int]) -> dict[int, dict[MedioDePago, int]]:
+    """Para cada caja, cuánto se gastó en cada medio (sin los anulados). Una sola consulta."""
     consulta = (
-        select(Gasto.medio, func.sum(Gasto.monto))
-        .where(Gasto.caja_id == caja_id, Gasto.anulado_en.is_(None))
-        .group_by(Gasto.medio)
+        select(Gasto.caja_id, Gasto.medio, func.sum(Gasto.monto))
+        .where(Gasto.caja_id.in_(ids_de_cajas), Gasto.anulado_en.is_(None))
+        .group_by(Gasto.caja_id, Gasto.medio)
     )
-    return {medio: int(total) for medio, total in db.session.execute(consulta)}
+    totales: dict[int, dict[MedioDePago, int]] = {}
+    for caja_id, medio, total in db.session.execute(consulta):
+        totales.setdefault(caja_id, {})[medio] = int(total)
+    return totales

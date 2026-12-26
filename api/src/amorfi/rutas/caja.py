@@ -1,4 +1,7 @@
-"""Rutas de la caja y los gastos: abrir, ver, cerrar, cargar y anular gastos (los dos roles)."""
+"""Rutas de la caja y los gastos: abrir, ver, cerrar, gastos e historial de cajas.
+
+Todas para los dos roles.
+"""
 
 from flask import Blueprint, Response, jsonify
 from flask_jwt_extended import get_current_user
@@ -6,9 +9,11 @@ from flask_jwt_extended import get_current_user
 from amorfi.autenticacion import requiere_rol
 from amorfi.errores import respuesta_de_error
 from amorfi.esquemas.caja import CajaDetalle, DatosDeApertura, DatosDeGastoNuevo, GastoDetalle
+from amorfi.esquemas.historial import Paginado, pagina_json
 from amorfi.modelos import Gasto, Rol, Usuario
-from amorfi.rutas.validacion import validar_json
+from amorfi.rutas.validacion import validar_consulta, validar_json
 from amorfi.servicios import caja as servicio_caja
+from amorfi.servicios import historial
 
 caja = Blueprint("caja", __name__)
 
@@ -118,3 +123,33 @@ def anular_gasto(id_gasto: int) -> Response | tuple[Response, int]:
     except servicio_caja.CajaCerrada as error:
         return respuesta_de_error("caja_cerrada", str(error), 409)
     return jsonify(detalle_de_gasto(gasto))
+
+
+# --- Historial de cajas ---
+
+
+@caja.get("/cajas")
+@requiere_rol(*LOS_DOS_ROLES)
+def listar_cajas() -> Response:
+    """Las cajas (abierta y cerradas) con sus números, de la más nueva a la más vieja."""
+    paginado = validar_consulta(Paginado)
+    pagina = historial.listar_cajas(paginado.pagina, paginado.por_pagina)
+    return jsonify(
+        pagina_json(
+            [detalle(resumen) for resumen in pagina.elementos],
+            pagina.total,
+            pagina.pagina,
+            pagina.por_pagina,
+        )
+    )
+
+
+@caja.get("/cajas/<int:id_caja>")
+@requiere_rol(*LOS_DOS_ROLES)
+def ver_caja(id_caja: int) -> Response | tuple[Response, int]:
+    """Una caja cualquiera (abierta o cerrada) con sus números y sus gastos."""
+    try:
+        resumen = servicio_caja.consultar_caja(id_caja)
+    except servicio_caja.CajaNoEncontrada as error:
+        return respuesta_de_error("caja_no_encontrada", str(error), 404)
+    return jsonify(detalle(resumen))

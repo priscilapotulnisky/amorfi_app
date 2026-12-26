@@ -1,6 +1,7 @@
 """Acceso a la tabla de cajas. La única parte de la app que la lee o la escribe."""
 
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.orm import selectinload
 
 from amorfi.extensiones import db
 from amorfi.modelos import Caja
@@ -27,3 +28,16 @@ def agregar(caja: Caja) -> Caja:
     db.session.add(caja)
     db.session.flush()
     return caja
+
+
+def listar(salteo: int, limite: int) -> tuple[list[Caja], int]:
+    """Una página de cajas, de la más nueva a la más vieja (con sus gastos), y el total."""
+    total = db.session.scalar(select(func.count(Caja.id))) or 0
+    consulta = (
+        select(Caja)
+        .order_by(Caja.abierta_en.desc(), Caja.id.desc())
+        .offset(salteo)
+        .limit(limite)
+        .options(selectinload(Caja.gastos))
+    )
+    return list(db.session.scalars(consulta)), total

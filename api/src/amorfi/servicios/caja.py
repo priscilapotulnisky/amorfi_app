@@ -5,6 +5,7 @@ En cada medio debería haber: inicial + lo cobrado en las ventas vigentes - los 
 vigentes. Al cerrar se guarda una foto de esos números, y la caja ya no cambia.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -12,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 
 from amorfi.modelos import Caja, Gasto, MedioDePago
 from amorfi.repositorios import cajas, gastos, transaccion, ventas
+from amorfi.repositorios.ventas import TotalesDeVentas
 
 # --- Errores ---
 
@@ -85,18 +87,34 @@ class ResumenDeCaja:
         )
 
 
+def resumir_varias(lista: Sequence[Caja]) -> list[ResumenDeCaja]:
+    """Los números de varias cajas, calculados en la base: dos consultas para todas
+    (no dos por caja), sin traer las ventas."""
+    ids = {caja.id for caja in lista}
+    vendido = ventas.totales_por_caja(ids)
+    gastado = gastos.totales_por_caja(ids)
+    sin_ventas = TotalesDeVentas(0, 0, 0)
+
+    resumenes = []
+    for caja in lista:
+        vendido_en_la_caja = vendido.get(caja.id, sin_ventas)
+        gastado_en_la_caja = gastado.get(caja.id, {})
+        resumenes.append(
+            ResumenDeCaja(
+                caja=caja,
+                cantidad_de_ventas=vendido_en_la_caja.cantidad,
+                ventas_efectivo=vendido_en_la_caja.efectivo,
+                ventas_transferencia=vendido_en_la_caja.transferencia,
+                gastos_efectivo=gastado_en_la_caja.get(MedioDePago.EFECTIVO, 0),
+                gastos_transferencia=gastado_en_la_caja.get(MedioDePago.TRANSFERENCIA, 0),
+            )
+        )
+    return resumenes
+
+
 def resumir(caja: Caja) -> ResumenDeCaja:
-    """Los números de la caja, calculados en la base (dos consultas, sin traer las ventas)."""
-    vendido = ventas.totales_de_caja(caja.id)
-    gastado = gastos.totales_por_medio(caja.id)
-    return ResumenDeCaja(
-        caja=caja,
-        cantidad_de_ventas=vendido.cantidad,
-        ventas_efectivo=vendido.efectivo,
-        ventas_transferencia=vendido.transferencia,
-        gastos_efectivo=gastado.get(MedioDePago.EFECTIVO, 0),
-        gastos_transferencia=gastado.get(MedioDePago.TRANSFERENCIA, 0),
-    )
+    """Los números de una caja."""
+    return resumir_varias([caja])[0]
 
 
 # --- Abrir, consultar y cerrar ---

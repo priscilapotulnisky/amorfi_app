@@ -1,4 +1,4 @@
-"""Validar el cuerpo JSON de un pedido con un esquema de Pydantic."""
+"""Validar lo que llega en un pedido (el cuerpo JSON o los parámetros de la dirección)."""
 
 from flask import request
 from pydantic import BaseModel, ValidationError
@@ -16,6 +16,19 @@ def validar_json[Esquema: BaseModel](esquema: type[Esquema]) -> Esquema:
     if datos is None:
         raise DatosInvalidos(["cuerpo"])
 
+    return validar(esquema, datos)
+
+
+def validar_consulta[Esquema: BaseModel](esquema: type[Esquema]) -> Esquema:
+    """Valida los parámetros de la dirección (ej.: /api/ventas?desde=2026-12-01&pagina=2).
+
+    Llegan siempre como texto: el esquema los convierte (ej.: "2" a 2) y los controla.
+    """
+    return validar(esquema, request.args.to_dict())
+
+
+def validar[Esquema: BaseModel](esquema: type[Esquema], datos: object) -> Esquema:
+    """Valida con el esquema; si algo está mal, lanza DatosInvalidos con los campos."""
     try:
         return esquema.model_validate(datos)
     except ValidationError as error:
