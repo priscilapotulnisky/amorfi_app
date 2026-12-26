@@ -1,19 +1,23 @@
 <script setup lang="ts">
-/*
-  Pantalla para entrar a la app.
-  Por ahora solo el diseño y los controles de los campos: la conexión con la API
-  (entrar de verdad) llega en el próximo paso.
-*/
+/* Pantalla para entrar a la app. */
 import { reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import BaseAviso from '@/componentes/BaseAviso.vue'
 import BaseBoton from '@/componentes/BaseBoton.vue'
 import BaseCampo from '@/componentes/BaseCampo.vue'
 import LogoAmorfi from '@/componentes/LogoAmorfi.vue'
+import { useSesion } from '@/almacenes/sesion'
+import { ErrorDeApi } from '@/servicios/api'
+
+const sesion = useSesion()
+const router = useRouter()
+const ruta = useRoute()
 
 const datos = reactive({ usuario: '', contrasena: '' })
 const errores = reactive({ usuario: '', contrasena: '' })
-const aviso = ref('')
+const error = ref('')
+const entrando = ref(false)
 
 function controlar(): boolean {
   errores.usuario = datos.usuario.trim() ? '' : 'Escribí tu usuario.'
@@ -21,11 +25,29 @@ function controlar(): boolean {
   return !errores.usuario && !errores.contrasena
 }
 
-function entrar() {
-  aviso.value = ''
+/** Adónde ir después de entrar: adonde se quería ir (solo direcciones de la app). */
+function destino(): string {
+  const volver = ruta.query.volver
+  return typeof volver === 'string' && volver.startsWith('/') && !volver.startsWith('//')
+    ? volver
+    : '/'
+}
+
+async function entrar() {
+  error.value = ''
   if (!controlar()) return
-  // Provisorio: en el próximo paso, acá se le pide la sesión a la API.
-  aviso.value = 'Todavía no está conectado con la API: llega en el próximo paso.'
+
+  entrando.value = true
+  try {
+    await sesion.entrar(datos.usuario.trim(), datos.contrasena)
+    await router.push(destino())
+  } catch (e) {
+    // La API ya manda mensajes claros (ej.: "Usuario o contraseña incorrectos.").
+    error.value = e instanceof ErrorDeApi ? e.message : 'Algo salió mal. Probá de nuevo.'
+    datos.contrasena = ''
+  } finally {
+    entrando.value = false
+  }
 }
 </script>
 
@@ -40,7 +62,7 @@ function entrar() {
       <form class="login__tarjeta" novalidate @submit.prevent="entrar">
         <h1 class="login__titulo">Entrar</h1>
 
-        <BaseAviso v-if="aviso" tipo="info">{{ aviso }}</BaseAviso>
+        <BaseAviso v-if="error" tipo="error">{{ error }}</BaseAviso>
 
         <BaseCampo
           v-model="datos.usuario"
@@ -58,7 +80,7 @@ function entrar() {
           :error="errores.contrasena"
         />
 
-        <BaseBoton tipo="submit" bloque>Entrar</BaseBoton>
+        <BaseBoton tipo="submit" bloque :cargando="entrando">Entrar</BaseBoton>
       </form>
 
       <p class="login__ayuda">
