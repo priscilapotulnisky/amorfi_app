@@ -40,4 +40,4 @@ todo lo que empieza con `/api`.
 ## Estado
 
 En desarrollo. La API está terminada; el front se construye por etapas (ya tiene la base, el
-login, la carta y la pantalla de vender). El detalle de las etapas está en [CLAUDE.md](CLAUDE.md).
+login, la carta y las pantallas de vender y de stock). El detalle de las etapas está en [CLAUDE.md](CLAUDE.md).
