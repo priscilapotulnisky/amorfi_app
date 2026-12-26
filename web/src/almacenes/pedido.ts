@@ -6,6 +6,7 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 
 import type { Producto } from '@/servicios/catalogo'
+import type { Pedido } from '@/servicios/pedidos'
 import type { FormaDePizza, ItemPedido, MedioDePrecios } from '@/servicios/ventas'
 import { nombreConForma } from '@/utilidades/carta'
 import { leerMonto } from '@/utilidades/productos'
@@ -47,8 +48,25 @@ export function precioSegunMedio(producto: Producto, medio: MedioDePrecios): num
   return producto.precio_transferencia
 }
 
+// Las claves de las líneas: lo mismo sumado dos veces cae en la misma línea.
+function claveDeProducto(producto: Producto, forma: FormaDePizza | null): string {
+  return forma ? `producto-${producto.id}-${forma}` : `producto-${producto.id}`
+}
+
+/** Muzzarella / Especial y Especial / Muzzarella son el mismo miti miti (misma clave). */
+function claveDeMitiMiti(primera: Producto, segunda: Producto, forma: FormaDePizza): string {
+  const [menor, mayor] = [primera.id, segunda.id].sort((x, y) => x - y)
+  return `miti-${menor}-${mayor}-${forma}`
+}
+
+function claveDeLibre(nombre: string, precio: number): string {
+  return `libre-${nombre.trim().toLowerCase()}-${precio}`
+}
+
 export const usePedido = defineStore('pedido', () => {
   const lineas = ref<LineaDelPedido[]>([])
+  // El número del pedido por cobrar que está en pantalla (null: es uno nuevo).
+  const pedidoGuardado = ref<number | null>(null)
   const medio = ref<MedioDePrecios>('efectivo')
   // Lo que se escribió en el descuento, el cliente y la nota (todo opcional).
   const descuentoEscrito = ref('')
@@ -108,20 +126,24 @@ export const usePedido = defineStore('pedido', () => {
 
   /** Suma un producto; si es una pizza, con su forma (piedra o molde). */
   function sumar(producto: Producto, forma: FormaDePizza | null = null) {
-    const clave = forma ? `producto-${producto.id}-${forma}` : `producto-${producto.id}`
-    agregar({ clave, cantidad: 1, tipo: 'producto', producto, forma })
+    agregar({
+      clave: claveDeProducto(producto, forma),
+      cantidad: 1,
+      tipo: 'producto',
+      producto,
+      forma,
+    })
   }
 
   /** Muzzarella / Especial y Especial / Muzzarella son el mismo miti miti (misma línea). */
   function sumarMitiMiti(primera: Producto, segunda: Producto, forma: FormaDePizza) {
-    const [a, b] = primera.id < segunda.id ? [primera, segunda] : [segunda, primera]
-    const clave = `miti-${a.id}-${b.id}-${forma}`
+    const clave = claveDeMitiMiti(primera, segunda, forma)
     agregar({ clave, cantidad: 1, tipo: 'miti_miti', primera, segunda, forma })
   }
 
   /** Mismo nombre (sin importar mayúsculas) y mismo precio: misma línea. */
   function sumarLibre(nombre: string, precio: number) {
-    const clave = `libre-${nombre.trim().toLowerCase()}-${precio}`
+    const clave = claveDeLibre(nombre, precio)
     agregar({ clave, cantidad: 1, tipo: 'libre', nombre: nombre.trim(), precio })
   }
 
@@ -153,10 +175,57 @@ export const usePedido = defineStore('pedido', () => {
     descuentoEscrito.value = ''
     cliente.value = ''
     nota.value = ''
+    pedidoGuardado.value = null
+  }
+
+  /**
+   * Pone en pantalla un pedido por cobrar (lo que hubiera se reemplaza), para seguir
+   * agregando cosas o cobrarlo. Los productos se buscan en la carta: devuelve cuántos
+   * ítems no se encontraron (productos que se desactivaron), que quedan afuera.
+   */
+  function cargarPedido(pedido: Pedido, carta: Producto[]): number {
+    const porId = new Map(carta.map((p) => [p.id, p]))
+    const cargadas: LineaDelPedido[] = []
+    let faltan = 0
+    for (const item of pedido.items) {
+      const { cantidad, forma } = item
+      const producto = item.producto_id === null ? undefined : porId.get(item.producto_id)
+      if (item.tipo === 'libre' && item.nombre !== null && item.precio !== null) {
+        const clave = claveDeLibre(item.nombre, item.precio)
+        cargadas.push({ clave, cantidad, tipo: 'libre', nombre: item.nombre, precio: item.precio })
+      } else if (item.tipo === 'producto' && producto) {
+        cargadas.push({
+          clave: claveDeProducto(producto, forma),
+          cantidad,
+          tipo: 'producto',
+          producto,
+          forma,
+        })
+      } else if (item.tipo === 'miti_miti' && producto && forma) {
+        const segunda = porId.get(item.segundo_producto_id ?? -1)
+        if (!segunda) faltan++
+        else
+          cargadas.push({
+            clave: claveDeMitiMiti(producto, segunda, forma),
+            cantidad,
+            tipo: 'miti_miti',
+            primera: producto,
+            segunda,
+            forma,
+          })
+      } else faltan++
+    }
+    reiniciar()
+    lineas.value = cargadas
+    cliente.value = pedido.cliente ?? ''
+    nota.value = pedido.nota ?? ''
+    pedidoGuardado.value = pedido.id
+    return faltan
   }
 
   return {
     lineas,
+    pedidoGuardado,
     medio,
     descuentoEscrito,
     cliente,
@@ -173,5 +242,6 @@ export const usePedido = defineStore('pedido', () => {
     quitar,
     vaciar,
     reiniciar,
+    cargarPedido,
   }
 })

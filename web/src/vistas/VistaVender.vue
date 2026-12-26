@@ -1,9 +1,10 @@
 <script setup lang="ts">
 /*
-  La pantalla de vender. Primero se fija si hay una caja abierta: sin caja no se vende,
-  así que si no hay, muestra el formulario para abrirla. Con la caja abierta, a la
-  izquierda se eligen los productos y a la derecha queda el pedido con su total.
-  Al cobrar, avisa que la venta quedó registrada y actualiza el stock de los botones.
+  La pantalla de vender. A la izquierda se eligen los productos y a la derecha queda el
+  pedido con su total. Arriba, los pedidos guardados que faltan cobrar.
+  Sin caja abierta no se cobra: muestra el formulario para abrirla, pero igual deja armar
+  y guardar pedidos sin cobrar (ej.: los que llegan por WhatsApp antes de abrir).
+  Al cobrar o guardar, avisa que salió bien y actualiza el stock y los pedidos por cobrar.
 */
 import { computed, onMounted, ref } from 'vue'
 
@@ -12,30 +13,44 @@ import BaseAviso from '@/componentes/BaseAviso.vue'
 import BaseBoton from '@/componentes/BaseBoton.vue'
 import ElegirProductos from '@/componentes/ElegirProductos.vue'
 import PedidoActual from '@/componentes/PedidoActual.vue'
+import PedidosPorCobrar from '@/componentes/PedidosPorCobrar.vue'
+import { usePedido } from '@/almacenes/pedido'
 import { ErrorDeApi } from '@/servicios/api'
 import { consultarCajaAbierta, type Caja } from '@/servicios/caja'
 import { listarProductos, type Producto } from '@/servicios/catalogo'
 import { consultarStock, type StockDeProducto } from '@/servicios/stock'
+import { listarPedidosPendientes, type Pedido } from '@/servicios/pedidos'
 import type { Venta } from '@/servicios/ventas'
 import { formatearPrecio } from '@/utilidades/formato'
 
 const caja = ref<Caja | null>(null)
 const productos = ref<Producto[]>([])
 const stockActual = ref<StockDeProducto[]>([])
+const pendientes = ref<Pedido[]>([])
 const cargando = ref(true)
 const error = ref('')
 // La última venta registrada, para avisar que salió bien (hasta la siguiente).
 const ultimaVenta = ref<Venta | null>(null)
 // El vuelto de esa venta, si se escribió con cuánto pagó (para tenerlo a mano al dar el cambio).
 const ultimoVuelto = ref<number | null>(null)
+// El último pedido guardado sin cobrar, para avisar que quedó anotado (hasta lo siguiente).
+const ultimoPedido = ref<Pedido | null>(null)
+// Al abrir un pedido con productos que ya no están en la carta: cuántos ítems quedaron afuera.
+const itemsAfuera = ref(0)
+
+const pedido = usePedido()
 
 // El administrador recibe también los desactivados: esos no se venden.
 const activos = computed(() => productos.value.filter((p) => p.activo))
 const stock = computed(() => new Map(stockActual.value.map((s) => [s.producto_id, s.cantidad])))
 
-/** Los productos y el stock (se piden juntos). */
+/** Los productos, el stock y los pedidos por cobrar (se piden juntos). */
 async function cargarProductos() {
-  ;[productos.value, stockActual.value] = await Promise.all([listarProductos(), consultarStock()])
+  ;[productos.value, stockActual.value, pendientes.value] = await Promise.all([
+    listarProductos(),
+    consultarStock(),
+    listarPedidosPendientes(),
+  ])
 }
 
 async function intentar(accion: () => Promise<void>) {
@@ -50,27 +65,54 @@ async function intentar(accion: () => Promise<void>) {
   }
 }
 
-/** Primero la caja; si está abierta, también los productos. */
+/** La caja (o que no hay), los productos, el stock y los pedidos por cobrar. */
 function cargar() {
   return intentar(async () => {
-    caja.value = await consultarCajaAbierta()
-    if (caja.value) await cargarProductos()
+    ;[caja.value] = await Promise.all([consultarCajaAbierta(), cargarProductos()])
   })
 }
 
 function alAbrirLaCaja(abierta: Caja) {
   caja.value = abierta
-  return intentar(cargarProductos)
 }
 
-async function alVender(venta: Venta, vuelto: number | null) {
+/** Después de vender, guardar o cancelar: el stock y los pedidos por cobrar cambiaron. */
+async function actualizarStock() {
+  itemsAfuera.value = 0
+  try {
+    ;[stockActual.value, pendientes.value] = await Promise.all([
+      consultarStock(),
+      listarPedidosPendientes(),
+    ])
+  } catch {
+    // Lo vendido o guardado ya quedó: si falla, se actualiza la próxima vez que se cargue.
+  }
+}
+
+function alVender(venta: Venta, vuelto: number | null) {
   ultimaVenta.value = venta
   ultimoVuelto.value = vuelto
-  try {
-    stockActual.value = await consultarStock()
-  } catch {
-    // La venta ya se registró: si falla, el stock se actualiza la próxima vez que se cargue.
-  }
+  ultimoPedido.value = null
+  return actualizarStock()
+}
+
+function alGuardar(guardado: Pedido) {
+  ultimoPedido.value = guardado
+  ultimaVenta.value = null
+  return actualizarStock()
+}
+
+/** Pone el pedido guardado en pantalla, para agregarle cosas o cobrarlo. */
+function alAbrirUnPedido(guardado: Pedido) {
+  ultimaVenta.value = null
+  ultimoPedido.value = null
+  itemsAfuera.value = pedido.cargarPedido(guardado, activos.value)
+}
+
+function alCancelarUnPedido(cancelado: Pedido) {
+  if (pedido.pedidoGuardado === cancelado.id) pedido.reiniciar()
+  ultimoPedido.value = null
+  return actualizarStock()
 }
 
 /** La caja se cerró mientras se armaba el pedido: hay que volver a abrirla. */
@@ -92,9 +134,8 @@ onMounted(cargar)
       <BaseBoton variante="secundario" @click="cargar">Reintentar</BaseBoton>
     </div>
 
-    <AperturaDeCaja v-else-if="!caja" @abierta="alAbrirLaCaja" />
-
     <template v-else>
+      <AperturaDeCaja v-if="!caja" @abierta="alAbrirLaCaja" />
       <BaseAviso v-if="ultimaVenta" tipo="exito">
         Venta registrada: {{ formatearPrecio(ultimaVenta.total)
         }}{{ ultimaVenta.cliente ? ` · ${ultimaVenta.cliente}` : '' }}
@@ -102,12 +143,29 @@ onMounted(cargar)
           · Vuelto: <strong>{{ formatearPrecio(ultimoVuelto) }}</strong>
         </template>
       </BaseAviso>
+      <BaseAviso v-if="ultimoPedido" tipo="exito">
+        Pedido #{{ ultimoPedido.id }} guardado sin cobrar{{
+          ultimoPedido.cliente ? ` · ${ultimoPedido.cliente}` : ''
+        }}
+      </BaseAviso>
+      <BaseAviso v-if="itemsAfuera" tipo="error">
+        {{ itemsAfuera === 1 ? 'Un ítem quedó afuera' : `${itemsAfuera} ítems quedaron afuera` }}
+        del pedido: esos productos ya no están en la carta. Al guardar o cobrar, no se incluyen.
+      </BaseAviso>
+      <PedidosPorCobrar
+        :pedidos="pendientes"
+        :carta="productos"
+        @abrir="alAbrirUnPedido"
+        @cancelado="alCancelarUnPedido"
+      />
       <div class="vender__columnas">
         <ElegirProductos :productos="activos" :stock="stock" />
         <PedidoActual
           class="vender__pedido"
           :stock="stock"
+          :hay-caja="caja !== null"
           @vendida="alVender"
+          @guardado="alGuardar"
           @sin-caja="alPerderLaCaja"
         />
       </div>

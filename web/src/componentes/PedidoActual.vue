@@ -16,11 +16,16 @@ import {
   type LineaDelPedido,
 } from '@/almacenes/pedido'
 import { ErrorDeApi } from '@/servicios/api'
+import type { Pedido } from '@/servicios/pedidos'
 import { cotizarVenta, type Cotizacion, type MedioDePrecios, type Venta } from '@/servicios/ventas'
 import { formatearPrecio } from '@/utilidades/formato'
 
-const props = defineProps<{ stock: Map<number, number> }>()
-const emit = defineEmits<{ vendida: [venta: Venta, vuelto: number | null]; sinCaja: [] }>()
+const props = defineProps<{ stock: Map<number, number>; hayCaja: boolean }>()
+const emit = defineEmits<{
+  vendida: [venta: Venta, vuelto: number | null]
+  guardado: [pedido: Pedido]
+  sinCaja: []
+}>()
 
 /** Cuánto se espera después del último cambio antes de pedir el total. */
 const ESPERA_PARA_COTIZAR = 300
@@ -110,11 +115,22 @@ onBeforeUnmount(() => clearTimeout(temporizador))
 <template>
   <section class="pedido" aria-labelledby="titulo-del-pedido">
     <div class="pedido__encabezado">
-      <h2 id="titulo-del-pedido" class="pedido__titulo">Pedido</h2>
+      <h2 id="titulo-del-pedido" class="pedido__titulo">
+        <template v-if="pedido.pedidoGuardado === null">Pedido</template>
+        <template v-else>
+          Pedido #{{ pedido.pedidoGuardado }}{{ pedido.cliente ? ` · ${pedido.cliente}` : '' }}
+        </template>
+      </h2>
       <button v-if="!pedido.vacio" type="button" class="pedido__vaciar" @click="pedido.vaciar()">
         Vaciar
       </button>
     </div>
+    <p v-if="pedido.pedidoGuardado !== null" class="pedido__guardado">
+      Pedido por cobrar: los cambios se guardan al cobrarlo o con "Guardar cambios".
+      <button type="button" class="pedido__vaciar" @click="pedido.reiniciar()">
+        Dejarlo para después
+      </button>
+    </p>
 
     <div class="medios" role="radiogroup" aria-label="Precios de">
       <button
@@ -198,7 +214,9 @@ onBeforeUnmount(() => clearTimeout(temporizador))
       v-if="!pedido.vacio"
       :cotizacion="cotizacion"
       :listo="!calculando && !error && cotizacion !== null"
+      :hay-caja="props.hayCaja"
       @vendida="(venta, vuelto) => emit('vendida', venta, vuelto)"
+      @guardado="(guardado) => emit('guardado', guardado)"
       @sin-caja="emit('sinCaja')"
     />
   </section>
@@ -233,6 +251,15 @@ onBeforeUnmount(() => clearTimeout(temporizador))
   font-size: var(--tamano-chico);
   text-decoration: underline;
   cursor: pointer;
+}
+
+.pedido__guardado {
+  color: var(--texto-suave);
+  font-size: var(--tamano-chico);
+}
+
+.pedido__guardado .pedido__vaciar {
+  padding: 0;
 }
 
 .pedido__vacio {

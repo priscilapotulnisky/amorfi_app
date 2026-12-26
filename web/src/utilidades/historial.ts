@@ -1,5 +1,5 @@
 /* Reglas de la pantalla de historial (puras: sin API ni pantalla, se prueban solas). */
-import type { Venta } from '@/servicios/ventas'
+import type { FormaDePizza, Venta } from '@/servicios/ventas'
 
 import { nombreConForma } from './carta'
 
@@ -21,7 +21,14 @@ const ITEMS_EN_EL_RESUMEN = 3
 
 /** Lo vendido en una línea, ej.: "2 Muzzarella · Piedra, 6 Carne, Baño y 2 más". */
 export function resumirItems(venta: Venta): string {
-  const nombres = venta.items.map((item) => {
+  return resumirLineas(venta.items)
+}
+
+/** Igual que resumirItems, para cualquier lista de ítems (también los de un pedido por cobrar). */
+export function resumirLineas(
+  items: { nombre: string; forma: FormaDePizza | null; cantidad: number }[],
+): string {
+  const nombres = items.map((item) => {
     const nombre = nombreConForma(item.nombre, item.forma)
     return item.cantidad > 1 ? `${item.cantidad} ${nombre}` : nombre
   })

@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 
 import { conRecargoDeCredito, nombreDeLinea, precioSegunMedio, usePedido } from '@/almacenes/pedido'
 import type { Producto } from '@/servicios/catalogo'
+import type { Pedido } from '@/servicios/pedidos'
 
 const MUZZA: Producto = {
   id: 1,
@@ -140,6 +141,114 @@ describe('miti miti e ítems libres', () => {
     expect(pedido.lineas[0]!.cantidad).toBe(2)
     pedido.restar(clave)
     pedido.restar(clave)
+    expect(pedido.vacio).toBe(true)
+  })
+})
+
+describe('un pedido por cobrar', () => {
+  const GUARDADO: Pedido = {
+    id: 7,
+    creado_en: '2026-12-26T21:00:00Z',
+    usuario_id: 1,
+    cliente: 'Juan',
+    nota: 'Pasa a las 21',
+    pendiente: true,
+    cobrado_en: null,
+    venta_id: null,
+    cancelado_en: null,
+    items: [
+      {
+        id: 1,
+        tipo: 'producto',
+        producto_id: 1,
+        segundo_producto_id: null,
+        nombre: null,
+        precio: null,
+        forma: 'piedra',
+        cantidad: 2,
+      },
+      {
+        id: 2,
+        tipo: 'producto',
+        producto_id: 2,
+        segundo_producto_id: null,
+        nombre: null,
+        precio: null,
+        forma: null,
+        cantidad: 6,
+      },
+      {
+        id: 3,
+        tipo: 'miti_miti',
+        producto_id: 3,
+        segundo_producto_id: 1,
+        nombre: null,
+        precio: null,
+        forma: 'molde',
+        cantidad: 1,
+      },
+      {
+        id: 4,
+        tipo: 'libre',
+        producto_id: null,
+        segundo_producto_id: null,
+        nombre: 'Baño',
+        precio: 500,
+        cantidad: 1,
+        forma: null,
+      },
+    ],
+  }
+
+  it('se carga con sus ítems, el cliente y la nota (y reemplaza lo que había)', () => {
+    const pedido = usePedido()
+    pedido.sumar(CARNE)
+    pedido.descuentoEscrito = '1000'
+
+    const faltan = pedido.cargarPedido(GUARDADO, [MUZZA, CARNE, ESPECIAL])
+
+    expect(faltan).toBe(0)
+    expect(pedido.pedidoGuardado).toBe(7)
+    expect([pedido.cliente, pedido.nota, pedido.descuentoEscrito]).toEqual([
+      'Juan',
+      'Pasa a las 21',
+      '',
+    ])
+    expect(pedido.itemsParaLaApi).toEqual([
+      { tipo: 'producto', producto_id: 1, cantidad: 2, forma: 'piedra' },
+      { tipo: 'producto', producto_id: 2, cantidad: 6 },
+      { tipo: 'miti_miti', producto_id: 3, segundo_producto_id: 1, cantidad: 1, forma: 'molde' },
+      { tipo: 'libre', nombre: 'Baño', precio: 500, cantidad: 1 },
+    ])
+  })
+
+  it('lo que se suma después cae en las mismas líneas', () => {
+    const pedido = usePedido()
+    pedido.cargarPedido(GUARDADO, [MUZZA, CARNE, ESPECIAL])
+
+    pedido.sumar(MUZZA, 'piedra')
+    pedido.sumarMitiMiti(MUZZA, ESPECIAL, 'molde')
+    pedido.sumarLibre('baño', 500)
+
+    expect(pedido.lineas.map((l) => l.cantidad)).toEqual([3, 6, 2, 2])
+  })
+
+  it('los productos que ya no están en la carta quedan afuera', () => {
+    const pedido = usePedido()
+
+    const faltan = pedido.cargarPedido(GUARDADO, [MUZZA, CARNE])
+
+    expect(faltan).toBe(1) // el miti miti con la Especial
+    expect(pedido.lineas).toHaveLength(3)
+  })
+
+  it('al reiniciar deja de ser un pedido guardado', () => {
+    const pedido = usePedido()
+    pedido.cargarPedido(GUARDADO, [MUZZA, CARNE, ESPECIAL])
+
+    pedido.reiniciar()
+
+    expect(pedido.pedidoGuardado).toBeNull()
     expect(pedido.vacio).toBe(true)
   })
 })
