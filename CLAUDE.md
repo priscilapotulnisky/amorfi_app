@@ -111,8 +111,9 @@ rutas → servicios → repositorios → modelos
 
 API: 1 Base · 2 Usuarios y login · 3 Catálogo · 4 Ventas · 5 Promos · 6 Stock y producción · 7 Historial y caja
 
-Front: 8 Base y login · 9 Catálogo · 10 Ventas · 11 Stock y producción · 12 Historial y caja
+Front: 8 Base y login · 9 Catálogo · 10 Ventas · 11 Stock y producción · 12 Historial, caja y usuarios
 
 13 Publicar
 
-**Estado:** Etapas 1 a 8 terminadas: la API está completa y el front tiene su base y el login. Sigue la etapa 9 (Front: Catálogo).
+**Estado:** Etapas 1 a 9 terminadas: la API está completa y el front tiene la base, el login y la carta
+(con la edición de productos, precios y promos). Sigue la etapa 10 (Front: Ventas).
