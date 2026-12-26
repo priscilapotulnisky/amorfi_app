@@ -1,0 +1,17 @@
+{
+  "extends": "@vue/tsconfig/tsconfig.dom.json",
+  "include": ["env.d.ts", "src/**/*", "src/**/*.vue"],
+  "exclude": ["src/pruebas/**/*"],
+  "compilerOptions": {
+    // Más control al leer listas y objetos (ej.: lista[0] puede no existir).
+    "noUncheckedIndexedAccess": true,
+
+    // "@/..." apunta a src/.
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+
+    // Archivo que usa vue-tsc para revisar más rápido la próxima vez (fuera de la raíz).
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo"
+  }
+}

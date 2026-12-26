@@ -20,14 +20,24 @@ cada venta descuenta el stock sola y los precios y promos se calculan automátic
 | API | Python 3.13 + Flask, en capas (rutas → servicios → repositorios → modelos) |
 | Base de datos | PostgreSQL + SQLAlchemy, con migraciones de Alembic |
 | Sesiones | JWT en cookies seguras (httpOnly), con protección CSRF |
-| Front | Vue 3 + TypeScript (después de la API) |
+| Front | Vue 3 + TypeScript + Vite, con Vue Router y Pinia |
 
 ```
-api/   → la API (en construcción)
-web/   → el front (más adelante)
+api/   → la API
+web/   → el front
 ```
+
+## Para desarrollar
+
+Cada parte tiene sus pasos de instalación y sus comandos:
+
+- La API: [api/README.md](api/README.md)
+- El front: [web/README.md](web/README.md)
+
+Mientras se desarrolla se levantan las dos (en terminales separadas): el front le pasa a la API
+todo lo que empieza con `/api`.
 
 ## Estado
 
-En desarrollo. Primero se construye la API y después el front. El detalle de las etapas está en
-[CLAUDE.md](CLAUDE.md).
+En desarrollo. La API está terminada; el front se construye por etapas (ya tiene la base y el
+login). El detalle de las etapas está en [CLAUDE.md](CLAUDE.md).

@@ -1,0 +1,60 @@
+import { createRouter, createWebHistory, type RouterHistory } from 'vue-router'
+
+import { useSesion } from '@/almacenes/sesion'
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    publica?: boolean // se puede ver sin haber entrado (el login)
+  }
+}
+
+/**
+ * Crea el router con sus pantallas y su control de sesión.
+ * La app usa uno solo (abajo); las pruebas crean uno nuevo cada vez, para no
+ * arrastrar la pantalla en la que quedó la prueba anterior.
+ */
+export function crearRouter(historial: RouterHistory = createWebHistory(import.meta.env.BASE_URL)) {
+  const router = createRouter({
+    history: historial,
+    routes: [
+      {
+        path: '/',
+        name: 'inicio',
+        // Se carga recién cuando se visita (así la app arranca más liviana).
+        component: () => import('@/vistas/VistaInicio.vue'),
+      },
+      {
+        path: '/entrar',
+        name: 'login',
+        component: () => import('@/vistas/VistaLogin.vue'),
+        meta: { publica: true },
+      },
+      // Cualquier otra dirección: al inicio.
+      { path: '/:resto(.*)*', redirect: { name: 'inicio' } },
+    ],
+  })
+
+  // Antes de cada pantalla: sin sesión, al login (y después se vuelve adonde iba).
+  // Esto es comodidad: la seguridad de verdad la pone la API, que controla cada pedido.
+  router.beforeEach(async (destino) => {
+    const sesion = useSesion()
+    if (!sesion.revisada) {
+      try {
+        await sesion.revisar()
+      } catch {
+        // La API no responde: se va al login, que muestra el error al intentar entrar.
+      }
+    }
+
+    if (!destino.meta.publica && !sesion.entro) {
+      return { name: 'login', query: destino.fullPath === '/' ? {} : { volver: destino.fullPath } }
+    }
+    if (destino.name === 'login' && sesion.entro) {
+      return { name: 'inicio' }
+    }
+  })
+
+  return router
+}
+
+export default crearRouter()

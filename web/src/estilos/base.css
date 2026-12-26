@@ -1,0 +1,114 @@
+/*
+  Estilos generales de Amorfi.
+
+  Los colores, tamaños y espacios se definen UNA vez acá (variables CSS) y los
+  componentes los usan. Para cambiar un tono en toda la app, se cambia una línea.
+*/
+
+:root {
+  /* --- Colores de Amorfi (del logo) --- */
+  --rojo-amorfi: #ff0029; /* el del logo: para el logo y detalles grandes */
+  --rojo-fuerte: #e00024; /* un poco más oscuro: con texto blanco se lee bien */
+  --rojo-oscuro: #b8001e; /* al pasar el mouse o apretar */
+  --rojo-suave: #ffe3e7; /* fondos de avisos de error */
+  --crema: #f8f0dd; /* el fondo del logo: fondo de la app */
+  --crema-claro: #fffaf0; /* tarjetas y campos, un poco más claros que el fondo */
+  --crema-borde: #e6d8bc;
+
+  /* --- Textos --- */
+  --texto: #2a1f1a; /* casi negro, cálido */
+  --texto-suave: #6b5c52; /* aclaraciones */
+  --texto-sobre-rojo: #ffffff;
+
+  /* --- Estados (distintos del rojo, para no confundirlos con la marca) --- */
+  --verde: #1f7a45;
+  --verde-suave: #ddf3e5;
+  --ambar: #9a5b00;
+  --ambar-suave: #fff0d1;
+
+  /* --- Letra: la del sistema (moderna, se lee bien y carga al instante) --- */
+  --letra: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --tamano-chico: 0.875rem;
+  --tamano-normal: 1rem;
+  --tamano-grande: 1.25rem;
+  --tamano-titulo: 1.75rem;
+
+  /* --- Espacios (siempre de esta escala, para que todo quede parejo) --- */
+  --espacio-1: 0.25rem;
+  --espacio-2: 0.5rem;
+  --espacio-3: 0.75rem;
+  --espacio-4: 1rem;
+  --espacio-5: 1.5rem;
+  --espacio-6: 2rem;
+
+  /* --- Formas --- */
+  --redondeo: 0.75rem;
+  --redondeo-grande: 1.25rem;
+  --sombra: 0 1px 2px rgb(42 31 26 / 6%), 0 4px 16px rgb(42 31 26 / 8%);
+  --alto-tocable: 3rem; /* botones y campos: cómodos para el dedo en el celular */
+  --transicion: 150ms ease;
+}
+
+/* --- Base --- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--crema);
+  color: var(--texto);
+  font-family: var(--letra);
+  font-size: var(--tamano-normal);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  line-height: 1.2;
+}
+
+p {
+  margin: 0;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+/* El contorno al navegar con el teclado: siempre visible y del color de la marca. */
+:focus-visible {
+  outline: 3px solid var(--rojo-amorfi);
+  outline-offset: 2px;
+}
+
+/* Quien pidió menos animaciones en su sistema, no las ve. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
