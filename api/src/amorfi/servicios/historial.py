@@ -4,8 +4,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
 
-from amorfi.modelos import Venta
-from amorfi.repositorios import cajas, ventas
+from amorfi.modelos import Categoria, TipoDeItem, Venta
+from amorfi.repositorios import cajas, productos, ventas
+from amorfi.repositorios.ventas import ItemsVendidos
 from amorfi.servicios.caja import ResumenDeCaja, resumir_varias
 
 # La hora de Argentina: UTC-3 todo el año (no hay horario de verano desde 2009).
@@ -38,13 +39,21 @@ def comienzo_del_dia(dia: date) -> datetime:
     return datetime.combine(dia, time.min, tzinfo=HORA_ARGENTINA)
 
 
+def limites(desde: date | None, hasta: date | None) -> tuple[datetime | None, datetime | None]:
+    """Los días (de Argentina, los dos incluidos) como momentos: desde incluido, hasta
+    excluido (las 00:00 del día siguiente)."""
+    return (
+        comienzo_del_dia(desde) if desde else None,
+        comienzo_del_dia(hasta + timedelta(days=1)) if hasta else None,
+    )
+
+
 def listar_ventas(filtros: FiltrosDeVentas) -> Pagina[Venta]:
     """Las ventas que cumplen los filtros, de la más nueva a la más vieja, de a páginas.
 
     Las fechas son días de Argentina: "hasta" incluye todo ese día.
     """
-    desde = comienzo_del_dia(filtros.desde) if filtros.desde else None
-    hasta = comienzo_del_dia(filtros.hasta + timedelta(days=1)) if filtros.hasta else None
+    desde, hasta = limites(filtros.desde, filtros.hasta)
     encontradas, total = ventas.listar(
         desde,
         hasta,
@@ -60,3 +69,79 @@ def listar_cajas(pagina: int = 1, por_pagina: int = 50) -> Pagina[ResumenDeCaja]
     """Las cajas con sus números, de la más nueva a la más vieja, de a páginas."""
     encontradas, total = cajas.listar(salteo=(pagina - 1) * por_pagina, limite=por_pagina)
     return Pagina(resumir_varias(encontradas), total, pagina, por_pagina)
+
+
+# --- Resumen por producto (solo el administrador) ---
+
+
+@dataclass(frozen=True)
+class LineaDeResumen:
+    """Cuánto se vendió de un producto (o de un ítem libre) en el período."""
+
+    producto_id: int | None  # vacío en los ítems libres
+    nombre: str
+    categoria: Categoria | None  # vacía en los ítems libres
+    mitades: int  # en mitades, por el miti miti: 2 = una unidad
+    importe: int  # a precio de lista: antes de promos y descuentos
+
+    @property
+    def unidades(self) -> float:
+        return self.mitades / 2
+
+
+def sumar_por_producto(
+    vendidos: Sequence[ItemsVendidos], nombres: dict[int, tuple[str, Categoria]]
+) -> list[LineaDeResumen]:
+    """Junta los ítems vendidos en una línea por producto, de más a menos vendido.
+
+    Regla pura (sin base de datos). nombres: {id: (nombre actual, categoría)}.
+    El miti miti cuenta media pizza de cada gusto, y su importe se reparte por mitades.
+    Los ítems libres se juntan por nombre.
+    """
+    mitades: dict[int | str, int] = {}
+    importes: dict[int | str, int] = {}
+
+    def sumar(clave: int | str, cuantas_mitades: int, importe: int) -> None:
+        mitades[clave] = mitades.get(clave, 0) + cuantas_mitades
+        importes[clave] = importes.get(clave, 0) + importe
+
+    for fila in vendidos:
+        if fila.tipo is TipoDeItem.PRODUCTO and fila.producto_id is not None:
+            sumar(fila.producto_id, 2 * fila.cantidad, fila.importe)
+        elif (
+            fila.tipo is TipoDeItem.MITI_MITI
+            and fila.producto_id is not None
+            and fila.segundo_producto_id is not None
+        ):
+            mitad_del_importe = fila.importe // 2
+            # Si el importe fuera impar, el peso que sobra va a la primera mitad.
+            sumar(fila.producto_id, fila.cantidad, fila.importe - mitad_del_importe)
+            sumar(fila.segundo_producto_id, fila.cantidad, mitad_del_importe)
+        else:  # ítem libre
+            sumar(fila.nombre, 2 * fila.cantidad, fila.importe)
+
+    lineas = []
+    for clave, cuantas in mitades.items():
+        if isinstance(clave, int):
+            nombre, categoria = nombres[clave]
+            lineas.append(LineaDeResumen(clave, nombre, categoria, cuantas, importes[clave]))
+        else:
+            lineas.append(LineaDeResumen(None, clave, None, cuantas, importes[clave]))
+    return sorted(lineas, key=lambda linea: (-linea.mitades, linea.nombre.lower()))
+
+
+def resumen_por_producto(desde: date | None, hasta: date | None) -> list[LineaDeResumen]:
+    """Cuánto se vendió de cada producto entre esos días (de Argentina, incluidos).
+
+    Sin las ventas anuladas. Los productos aparecen con su nombre actual.
+    """
+    vendidos = ventas.items_vendidos(*limites(desde, hasta))
+    ids = {
+        producto_id
+        for fila in vendidos
+        for producto_id in (fila.producto_id, fila.segundo_producto_id)
+        if producto_id is not None
+    }
+    encontrados = productos.buscar_varios_por_id(ids)
+    nombres = {id_: (p.nombre, p.categoria) for id_, p in encontrados.items()}
+    return sumar_por_producto(vendidos, nombres)

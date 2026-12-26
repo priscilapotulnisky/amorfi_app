@@ -3,11 +3,23 @@
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.orm import selectinload
 
 from amorfi.extensiones import db
-from amorfi.modelos import Venta
+from amorfi.modelos import ItemDeVenta, TipoDeItem, Venta
+
+
+@dataclass(frozen=True)
+class ItemsVendidos:
+    """Ítems iguales sumados: mismo tipo, mismos productos y mismo nombre."""
+
+    tipo: TipoDeItem
+    producto_id: int | None
+    segundo_producto_id: int | None
+    nombre: str
+    cantidad: int
+    importe: int
 
 
 @dataclass(frozen=True)
@@ -81,3 +93,30 @@ def listar(
         .options(selectinload(Venta.items), selectinload(Venta.promos_aplicadas))
     )
     return list(db.session.scalars(consulta)), total
+
+
+def items_vendidos(desde: datetime | None, hasta: datetime | None) -> list[ItemsVendidos]:
+    """Los ítems de las ventas vigentes del período, sumados en la base (desde incluido,
+    hasta excluido): una fila por cada combinación distinta, no una por ítem."""
+    condiciones: list[ColumnElement[bool]] = [Venta.anulada_en.is_(None)]
+    if desde is not None:
+        condiciones.append(Venta.creada_en >= desde)
+    if hasta is not None:
+        condiciones.append(Venta.creada_en < hasta)
+
+    columnas = (
+        ItemDeVenta.tipo,
+        ItemDeVenta.producto_id,
+        ItemDeVenta.segundo_producto_id,
+        ItemDeVenta.nombre,
+    )
+    consulta = (
+        select(*columnas, func.sum(ItemDeVenta.cantidad), func.sum(ItemDeVenta.subtotal))
+        .join(Venta, ItemDeVenta.venta_id == Venta.id)
+        .where(*condiciones)
+        .group_by(*columnas)
+    )
+    return [
+        ItemsVendidos(tipo, producto_id, segundo_id, nombre, int(cantidad), int(importe))
+        for tipo, producto_id, segundo_id, nombre, cantidad, importe in db.session.execute(consulta)
+    ]
