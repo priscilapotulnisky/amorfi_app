@@ -7,13 +7,15 @@
 import { onBeforeUnmount, ref, watch } from 'vue'
 
 import BaseAviso from '@/componentes/BaseAviso.vue'
+import CobroDelPedido from '@/componentes/CobroDelPedido.vue'
 import { nombreDeLinea, precioSegunMedio, usePedido, type LineaDelPedido } from '@/almacenes/pedido'
 import { ErrorDeApi } from '@/servicios/api'
 import type { MedioDePago } from '@/servicios/caja'
-import { cotizarVenta, type Cotizacion } from '@/servicios/ventas'
+import { cotizarVenta, type Cotizacion, type Venta } from '@/servicios/ventas'
 import { formatearPrecio } from '@/utilidades/formato'
 
 const props = defineProps<{ stock: Map<number, number> }>()
+const emit = defineEmits<{ vendida: [venta: Venta]; sinCaja: [] }>()
 
 /** Cuánto se espera después del último cambio antes de pedir el total. */
 const ESPERA_PARA_COTIZAR = 300
@@ -60,7 +62,7 @@ let ultimoPedido = 0
 async function cotizar() {
   const numero = ++ultimoPedido
   try {
-    const resultado = await cotizarVenta(pedido.medio, pedido.itemsParaLaApi)
+    const resultado = await cotizarVenta(pedido.medio, pedido.itemsParaLaApi, pedido.descuento ?? 0)
     if (numero !== ultimoPedido) return
     cotizacion.value = resultado
     error.value = ''
@@ -74,11 +76,12 @@ async function cotizar() {
 }
 
 watch(
-  () => [pedido.itemsParaLaApi, pedido.medio],
+  () => [pedido.itemsParaLaApi, pedido.medio, pedido.descuento],
   () => {
     clearTimeout(temporizador)
     ultimoPedido++ // lo que estuviera en camino ya no sirve
-    if (pedido.vacio) {
+    if (pedido.vacio || pedido.descuento === null) {
+      // Sin nada que calcular (o con un descuento mal escrito, que se marca en su campo).
       cotizacion.value = null
       calculando.value = false
       error.value = ''
@@ -165,15 +168,28 @@ onBeforeUnmount(() => clearTimeout(temporizador))
           <dt>{{ promo.nombre }}{{ promo.veces > 1 ? ` (×${promo.veces})` : '' }}</dt>
           <dd>− {{ formatearPrecio(promo.ahorro) }}</dd>
         </div>
+        <div v-if="cotizacion.descuento" class="totales__fila">
+          <dt>Descuento</dt>
+          <dd>− {{ formatearPrecio(cotizacion.descuento) }}</dd>
+        </div>
       </template>
       <div class="totales__fila totales__fila--total">
         <dt>Total</dt>
         <dd>
-          <span v-if="calculando || !cotizacion" role="status">Calculando…</span>
-          <template v-else>{{ formatearPrecio(cotizacion.total) }}</template>
+          <span v-if="calculando" role="status">Calculando…</span>
+          <template v-else-if="cotizacion">{{ formatearPrecio(cotizacion.total) }}</template>
+          <template v-else>—</template>
         </dd>
       </div>
     </dl>
+
+    <CobroDelPedido
+      v-if="!pedido.vacio"
+      :cotizacion="cotizacion"
+      :listo="!calculando && !error && cotizacion !== null"
+      @vendida="emit('vendida', $event)"
+      @sin-caja="emit('sinCaja')"
+    />
   </section>
 </template>
 

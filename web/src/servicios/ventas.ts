@@ -44,3 +44,45 @@ export function cotizarVenta(
 ): Promise<Cotizacion> {
   return api.crear<Cotizacion>('/ventas/cotizar', { medio_de_precios, items, descuento })
 }
+
+/** Lo necesario para registrar una venta. */
+export interface DatosDeVenta {
+  medio_de_precios: MedioDePago
+  items: ItemPedido[]
+  pagado_efectivo: number
+  pagado_transferencia: number // las dos partes suman el total
+  descuento: number
+  cliente: string | null
+  nota: string | null
+}
+
+export interface ItemVendido extends ItemCotizado {
+  id: number
+}
+
+/** Una venta registrada, con lo que se cobró de cada cosa. */
+export interface Venta {
+  id: number
+  creada_en: string
+  usuario_id: number
+  caja_id: number
+  medio_de_precios: MedioDePago
+  subtotal: number
+  descuento_promos: number
+  descuento: number
+  total: number
+  pagado_efectivo: number
+  pagado_transferencia: number
+  cliente: string | null
+  nota: string | null
+  anulada: boolean
+  anulada_en: string | null
+  anulada_por_id: number | null
+  items: ItemVendido[]
+  promos_aplicadas: PromoAplicada[]
+}
+
+/** Registra la venta (y descuenta el stock). */
+export function registrarVenta(datos: DatosDeVenta): Promise<Venta> {
+  return api.crear<Venta>('/ventas', datos)
+}

@@ -8,6 +8,7 @@ import { defineStore } from 'pinia'
 import type { MedioDePago } from '@/servicios/caja'
 import type { Producto } from '@/servicios/catalogo'
 import type { ItemPedido } from '@/servicios/ventas'
+import { leerMonto } from '@/utilidades/productos'
 
 /**
  * Una línea del pedido: un producto, un miti miti (mitad de una pizza y mitad de otra)
@@ -36,8 +37,17 @@ export function precioSegunMedio(producto: Producto, medio: MedioDePago): number
 export const usePedido = defineStore('pedido', () => {
   const lineas = ref<LineaDelPedido[]>([])
   const medio = ref<MedioDePago>('efectivo')
+  // Lo que se escribió en el descuento, el cliente y la nota (todo opcional).
+  const descuentoEscrito = ref('')
+  const cliente = ref('')
+  const nota = ref('')
 
   const vacio = computed(() => lineas.value.length === 0)
+
+  /** El descuento en pesos (0 si no hay), o null si lo escrito no es un monto. */
+  const descuento = computed(() =>
+    descuentoEscrito.value.trim() ? leerMonto(descuentoEscrito.value) : 0,
+  )
 
   /** Los ítems como los espera la API (en el orden en que se agregaron). */
   const itemsParaLaApi = computed<ItemPedido[]>(() =>
@@ -107,10 +117,22 @@ export const usePedido = defineStore('pedido', () => {
     lineas.value = []
   }
 
+  /** Deja todo listo para la venta siguiente (el medio queda como estaba). */
+  function reiniciar() {
+    vaciar()
+    descuentoEscrito.value = ''
+    cliente.value = ''
+    nota.value = ''
+  }
+
   return {
     lineas,
     medio,
+    descuentoEscrito,
+    cliente,
+    nota,
     vacio,
+    descuento,
     itemsParaLaApi,
     unidadesDe,
     sumar,
@@ -120,5 +142,6 @@ export const usePedido = defineStore('pedido', () => {
     restar,
     quitar,
     vaciar,
+    reiniciar,
   }
 })

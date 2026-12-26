@@ -5,6 +5,8 @@ import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { usePedido } from '@/almacenes/pedido'
 import VistaVender from '@/vistas/VistaVender.vue'
 
+import { formatearPrecio } from '@/utilidades/formato'
+
 import { errorDeApi, respuesta } from './ayudantes'
 
 const CAJA = {
@@ -370,5 +372,188 @@ describe('VistaVender: armar el pedido', () => {
     await flushPromises()
 
     expect(vista.text()).toContain('El producto ya no está.')
+  })
+})
+
+describe('VistaVender: cobrar', () => {
+  const VENTA = {
+    id: 7,
+    creada_en: '2026-12-26T20:00:00Z',
+    usuario_id: 1,
+    caja_id: 1,
+    medio_de_precios: 'efectivo',
+    subtotal: 16000,
+    descuento_promos: 0,
+    descuento: 0,
+    total: 16000,
+    pagado_efectivo: 16000,
+    pagado_transferencia: 0,
+    cliente: null,
+    nota: null,
+    anulada: false,
+    anulada_en: null,
+    anulada_por_id: null,
+    items: [],
+    promos_aplicadas: [],
+  }
+
+  /** Abre la pantalla con caja, suma 2 muzzarellas y espera el total. */
+  async function conUnPedido(respuestas: Respuestas = {}) {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const fetch = simularApi({
+      'GET /api/caja': respuesta(200, CAJA),
+      'POST /api/ventas/cotizar': () => respuesta(200, cotizacion(16000)),
+      ...respuestas,
+    })
+    const vista = await montar()
+    await botonDe(vista, 'Muzzarella').trigger('click')
+    await botonDe(vista, 'Muzzarella').trigger('click')
+    await esperarElTotal()
+    return { vista, fetch }
+  }
+
+  async function esperarElTotal() {
+    vi.advanceTimersByTime(300)
+    await flushPromises()
+  }
+
+  function botonCobrar(vista: Vista) {
+    return vista.findAll('button').find((b) => b.text().startsWith('Cobrar'))!
+  }
+
+  async function cobrar(vista: Vista) {
+    await vista.get('form.cobro').trigger('submit')
+    await flushPromises()
+  }
+
+  it('el botón dice cuánto cobrar y se apaga mientras calcula', async () => {
+    const { vista } = await conUnPedido()
+    expect(botonCobrar(vista).text()).toBe(`Cobrar ${formatearPrecio(16000)}`)
+
+    await botonDe(vista, 'Muzzarella').trigger('click')
+    expect(botonCobrar(vista).attributes('disabled')).toBeDefined()
+  })
+
+  it('cobra todo con el medio elegido, avisa y deja el pedido vacío', async () => {
+    const { vista, fetch } = await conUnPedido({ 'POST /api/ventas': respuesta(201, VENTA) })
+
+    await cobrar(vista)
+
+    expect(llamadasA(fetch, 'POST /api/ventas')).toEqual([
+      {
+        medio_de_precios: 'efectivo',
+        items: [{ tipo: 'producto', producto_id: 1, cantidad: 2 }],
+        pagado_efectivo: 16000,
+        pagado_transferencia: 0,
+        descuento: 0,
+        cliente: null,
+        nota: null,
+      },
+    ])
+    expect(vista.text()).toContain(`Venta registrada: ${formatearPrecio(16000)}`)
+    expect(usePedido().vacio).toBe(true)
+    // Después de vender se vuelve a pedir el stock (al cargar y después de la venta).
+    expect(llamadasA(fetch, 'GET /api/stock')).toHaveLength(2)
+  })
+
+  it('por transferencia, todo va a transferencia', async () => {
+    const { vista, fetch } = await conUnPedido({ 'POST /api/ventas': respuesta(201, VENTA) })
+    await vista
+      .findAll('[role=radio]')
+      .find((b) => b.text() === 'Transferencia')!
+      .trigger('click')
+    await esperarElTotal()
+
+    await cobrar(vista)
+
+    const [venta] = llamadasA(fetch, 'POST /api/ventas')
+    expect([venta.pagado_efectivo, venta.pagado_transferencia]).toEqual([0, 16000])
+  })
+
+  it('dividir el pago: lo que no va en efectivo va por transferencia', async () => {
+    const { vista, fetch } = await conUnPedido({ 'POST /api/ventas': respuesta(201, VENTA) })
+
+    await vista.get('.cobro__interruptor input').setValue(true)
+    // El segundo campo numérico es el de efectivo (el primero es el descuento).
+    await vista.findAll('.cobro input[inputmode=numeric]')[1]!.setValue('10.000')
+    expect(vista.get('.cobro__resto').text()).toContain('6.000')
+
+    await cobrar(vista)
+
+    const [venta] = llamadasA(fetch, 'POST /api/ventas')
+    expect([venta.pagado_efectivo, venta.pagado_transferencia]).toEqual([10000, 6000])
+  })
+
+  it('dividir el pago: más efectivo que el total no se puede cobrar', async () => {
+    const { vista } = await conUnPedido()
+
+    await vista.get('.cobro__interruptor input').setValue(true)
+    await vista.findAll('.cobro input[inputmode=numeric]')[1]!.setValue('20000')
+
+    expect(vista.text()).toContain(`hasta ${formatearPrecio(16000)}`)
+    expect(botonCobrar(vista).attributes('disabled')).toBeDefined()
+  })
+
+  it('el descuento se manda al calcular el total y al vender, con cliente y nota', async () => {
+    const { vista, fetch } = await conUnPedido({
+      'POST /api/ventas/cotizar': [
+        respuesta(200, cotizacion(16000)),
+        respuesta(200, { ...cotizacion(15000), subtotal: 16000, descuento: 1000 }),
+      ],
+      'POST /api/ventas': respuesta(201, { ...VENTA, total: 15000, cliente: 'Juan' }),
+    })
+
+    const [descuento] = vista.findAll('.cobro input[inputmode=numeric]')
+    await descuento!.setValue('1.000')
+    await esperarElTotal()
+    expect(llamadasA(fetch, 'POST /api/ventas/cotizar')[1].descuento).toBe(1000)
+    expect(vista.get('.totales').text()).toContain('Descuento')
+
+    const [cliente, nota] = vista.findAll('.cobro__extras input')
+    await cliente!.setValue(' Juan ')
+    await nota!.setValue('sin aceitunas')
+    await cobrar(vista)
+
+    const [venta] = llamadasA(fetch, 'POST /api/ventas')
+    expect([venta.descuento, venta.pagado_efectivo, venta.cliente, venta.nota]).toEqual([
+      1000,
+      15000,
+      'Juan',
+      'sin aceitunas',
+    ])
+    expect(vista.text()).toContain(`Venta registrada: ${formatearPrecio(15000)} · Juan`)
+  })
+
+  it('un descuento mal escrito se marca y no deja cobrar', async () => {
+    const { vista, fetch } = await conUnPedido()
+
+    await vista.findAll('.cobro input[inputmode=numeric]')[0]!.setValue('diez')
+    await esperarElTotal()
+
+    expect(vista.text()).toContain('Un monto en pesos, sin centavos.')
+    expect(botonCobrar(vista).attributes('disabled')).toBeDefined()
+    expect(llamadasA(fetch, 'POST /api/ventas/cotizar')).toHaveLength(1)
+  })
+
+  it('si la API rechaza la venta, lo dice y el pedido sigue', async () => {
+    const { vista } = await conUnPedido({
+      'POST /api/ventas': errorDeApi(400, 'pago_invalido', 'Los pagos no suman el total.'),
+    })
+
+    await cobrar(vista)
+
+    expect(vista.text()).toContain('Los pagos no suman el total.')
+    expect(usePedido().unidadesDe(1)).toBe(2)
+  })
+
+  it('si se cerró la caja, pide abrirla de nuevo sin perder el pedido', async () => {
+    const { vista } = await conUnPedido({
+      'POST /api/ventas': errorDeApi(400, 'no_hay_caja_abierta', 'No hay ninguna caja abierta.'),
+    })
+
+    await cobrar(vista)
+
+    expect(vista.text()).toContain('Abrir la caja')
+    expect(usePedido().unidadesDe(1)).toBe(2)
   })
 })

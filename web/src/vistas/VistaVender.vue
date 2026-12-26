@@ -3,7 +3,7 @@
   La pantalla de vender. Primero se fija si hay una caja abierta: sin caja no se vende,
   así que si no hay, muestra el formulario para abrirla. Con la caja abierta, a la
   izquierda se eligen los productos y a la derecha queda el pedido con su total.
-  (El miti miti, los ítems libres y el cobro se suman en los próximos pasos.)
+  Al cobrar, avisa que la venta quedó registrada y actualiza el stock de los botones.
 */
 import { computed, onMounted, ref } from 'vue'
 
@@ -16,12 +16,16 @@ import { ErrorDeApi } from '@/servicios/api'
 import { consultarCajaAbierta, type Caja } from '@/servicios/caja'
 import { listarProductos, type Producto } from '@/servicios/catalogo'
 import { consultarStock, type StockDeProducto } from '@/servicios/stock'
+import type { Venta } from '@/servicios/ventas'
+import { formatearPrecio } from '@/utilidades/formato'
 
 const caja = ref<Caja | null>(null)
 const productos = ref<Producto[]>([])
 const stockActual = ref<StockDeProducto[]>([])
 const cargando = ref(true)
 const error = ref('')
+// La última venta registrada, para avisar que salió bien (hasta la siguiente).
+const ultimaVenta = ref<Venta | null>(null)
 
 // El administrador recibe también los desactivados: esos no se venden.
 const activos = computed(() => productos.value.filter((p) => p.activo))
@@ -57,6 +61,20 @@ function alAbrirLaCaja(abierta: Caja) {
   return intentar(cargarProductos)
 }
 
+async function alVender(venta: Venta) {
+  ultimaVenta.value = venta
+  try {
+    stockActual.value = await consultarStock()
+  } catch {
+    // La venta ya se registró: si falla, el stock se actualiza la próxima vez que se cargue.
+  }
+}
+
+/** La caja se cerró mientras se armaba el pedido: hay que volver a abrirla. */
+function alPerderLaCaja() {
+  caja.value = null
+}
+
 onMounted(cargar)
 </script>
 
@@ -73,10 +91,21 @@ onMounted(cargar)
 
     <AperturaDeCaja v-else-if="!caja" @abierta="alAbrirLaCaja" />
 
-    <div v-else class="vender__columnas">
-      <ElegirProductos :productos="activos" :stock="stock" />
-      <PedidoActual class="vender__pedido" :stock="stock" />
-    </div>
+    <template v-else>
+      <BaseAviso v-if="ultimaVenta" tipo="exito">
+        Venta registrada: {{ formatearPrecio(ultimaVenta.total)
+        }}{{ ultimaVenta.cliente ? ` · ${ultimaVenta.cliente}` : '' }}
+      </BaseAviso>
+      <div class="vender__columnas">
+        <ElegirProductos :productos="activos" :stock="stock" />
+        <PedidoActual
+          class="vender__pedido"
+          :stock="stock"
+          @vendida="alVender"
+          @sin-caja="alPerderLaCaja"
+        />
+      </div>
+    </template>
   </div>
 </template>
 
