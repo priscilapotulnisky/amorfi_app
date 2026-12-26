@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouterHistory } from 'vue-router'
 
 import { useSesion } from '@/almacenes/sesion'
+import PlantillaApp from '@/componentes/PlantillaApp.vue'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -18,10 +19,22 @@ export function crearRouter(historial: RouterHistory = createWebHistory(import.m
     history: historial,
     routes: [
       {
+        // Las pantallas con sesión van dentro de la plantilla (encabezado y menú).
         path: '/',
-        name: 'inicio',
-        // Se carga recién cuando se visita (así la app arranca más liviana).
-        component: () => import('@/vistas/VistaInicio.vue'),
+        component: PlantillaApp,
+        children: [
+          {
+            path: '',
+            name: 'inicio',
+            // Se carga recién cuando se visita (así la app arranca más liviana).
+            component: () => import('@/vistas/VistaInicio.vue'),
+          },
+          {
+            path: 'carta',
+            name: 'carta',
+            component: () => import('@/vistas/VistaCarta.vue'),
+          },
+        ],
       },
       {
         path: '/entrar',

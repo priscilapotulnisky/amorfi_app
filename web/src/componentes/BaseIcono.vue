@@ -1,0 +1,38 @@
+<script setup lang="ts">
+/**
+ * Íconos propios en SVG (sin librerías): líneas simples que toman el color del texto.
+ * Para agregar uno, se suma su dibujo a la lista.
+ */
+const DIBUJOS = {
+  inicio: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',
+  carta: 'M4 4h11a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3zM8 8h6M8 12h6M8 16h3',
+  salir: 'M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10',
+} as const
+
+export type NombreDeIcono = keyof typeof DIBUJOS
+
+defineProps<{ nombre: NombreDeIcono }>()
+</script>
+
+<template>
+  <svg
+    class="icono"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <path :d="DIBUJOS[nombre]" />
+  </svg>
+</template>
+
+<style scoped>
+.icono {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex-shrink: 0;
+}
+</style>
