@@ -169,6 +169,42 @@ def reservar(unidades: dict[int, int], usuario_id: int) -> dict[int, int]:
     return armadas
 
 
+def reservar_pedido(pedido_id: int, unidades: dict[int, int], usuario_id: int) -> None:
+    """Reserva para un pedido por cobrar (como una venta: si no alcanza, lo que falta se
+    anota como producción hecha en el momento). Un movimiento "pedido" por producto."""
+    reservar(unidades, usuario_id)
+    movimientos_de_stock.agregar_varios(
+        MovimientoDeStock(
+            producto_id=producto_id,
+            tipo=TipoDeMovimiento.PEDIDO,
+            cantidad=-cantidad,
+            pedido_id=pedido_id,
+            usuario_id=usuario_id,
+        )
+        for producto_id, cantidad in sorted(unidades.items())
+    )
+
+
+def reservado_por_el_pedido(pedido_id: int) -> dict[int, int]:
+    """Cuánto tiene reservado ahora un pedido de cada producto: {id: unidades}."""
+    return movimientos_de_stock.reservado_por_el_pedido(pedido_id)
+
+
+def liberar_pedido(pedido_id: int, usuario_id: int) -> None:
+    """Devuelve al stock todo lo que tiene reservado un pedido (al editarlo, cancelarlo o
+    cobrarlo). Quien llama ya tiene bloqueados esos productos."""
+    movimientos_de_stock.agregar_varios(
+        MovimientoDeStock(
+            producto_id=producto_id,
+            tipo=TipoDeMovimiento.LIBERACION,
+            cantidad=cantidad,
+            pedido_id=pedido_id,
+            usuario_id=usuario_id,
+        )
+        for producto_id, cantidad in sorted(reservado_por_el_pedido(pedido_id).items())
+    )
+
+
 def descontar_venta(venta_id: int, unidades: dict[int, int], usuario_id: int) -> None:
     """Un movimiento de venta (que resta) por cada producto con stock."""
     movimientos_de_stock.agregar_varios(

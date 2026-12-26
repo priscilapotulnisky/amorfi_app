@@ -27,6 +27,24 @@ def stock_por_producto(ids: set[int] | None = None) -> dict[int, int]:
     return {producto_id: int(total) for producto_id, total in db.session.execute(consulta)}
 
 
+def reservado_por_el_pedido(pedido_id: int) -> dict[int, int]:
+    """Cuánto tiene reservado un pedido de cada producto ahora: {id: unidades}.
+
+    Suma sus reservas (negativas) y liberaciones (positivas); los que quedan en 0 no
+    aparecen.
+    """
+    consulta = (
+        select(MovimientoDeStock.producto_id, func.sum(MovimientoDeStock.cantidad))
+        .where(MovimientoDeStock.pedido_id == pedido_id)
+        .group_by(MovimientoDeStock.producto_id)
+    )
+    return {
+        producto_id: -int(neto)
+        for producto_id, neto in db.session.execute(consulta)
+        if int(neto) != 0
+    }
+
+
 def de_la_venta(venta_id: int, tipo: TipoDeMovimiento) -> list[MovimientoDeStock]:
     """Los movimientos de ese tipo que generó una venta."""
     consulta = (

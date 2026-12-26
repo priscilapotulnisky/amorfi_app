@@ -347,6 +347,17 @@ def cotizar(medio: MedioDePrecios, pedido: Sequence[ItemPedido], descuento: int 
 def registrar_venta(datos: DatosDeVenta, usuario_id: int) -> Venta:
     """Arma la venta con los precios de este momento, la controla y la guarda.
 
+    (Ver guardar_venta: esto es lo mismo, y además confirma.)
+    """
+    venta = guardar_venta(datos, usuario_id)
+    transaccion.confirmar()
+    return venta
+
+
+def guardar_venta(datos: DatosDeVenta, usuario_id: int) -> Venta:
+    """Arma la venta con los precios de este momento, la controla y la deja lista para
+    guardar, sin confirmar (así el cobro de un pedido la hace junto con sus otros cambios).
+
     Lanza un ErrorDeVenta (con un mensaje claro) si algo no está bien: un producto que
     no existe o está desactivado, un miti miti que no es de pizzas, un descuento mayor
     que el subtotal, pagos que no suman el total, no hay caja abierta...
@@ -395,7 +406,6 @@ def registrar_venta(datos: DatosDeVenta, usuario_id: int) -> Venta:
     )
     ventas.agregar(venta)
     stock.descontar_venta(venta.id, unidades, usuario_id)
-    transaccion.confirmar()
     return venta
 
 
