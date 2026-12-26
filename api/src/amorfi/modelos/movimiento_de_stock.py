@@ -18,6 +18,8 @@ class TipoDeMovimiento(StrEnum):
     PRODUCCION = "produccion"  # suma: lo que se cocinó
     VENTA = "venta"  # resta: lo que se vendió
     ANULACION = "anulacion"  # suma: devuelve lo que restó una venta anulada
+    PEDIDO = "pedido"  # resta: lo que se reserva para un pedido por cobrar
+    LIBERACION = "liberacion"  # suma: devuelve lo reservado (al editar, cancelar o cobrar)
 
 
 class MovimientoDeStock(Base):
@@ -26,10 +28,17 @@ class MovimientoDeStock(Base):
     __tablename__ = "movimientos_de_stock"
     __table_args__ = (
         CheckConstraint("cantidad <> 0", name="cantidad_no_cero"),
-        # Solo la venta resta; la producción y la anulación suman.
-        CheckConstraint("(tipo = 'venta') = (cantidad < 0)", name="signo_segun_tipo"),
-        # La venta y la anulación dicen de qué venta son; la producción, no.
-        CheckConstraint("(tipo = 'produccion') = (venta_id IS NULL)", name="venta_segun_tipo"),
+        # La venta y el pedido restan; la producción, la anulación y la liberación suman.
+        CheckConstraint("(tipo IN ('venta', 'pedido')) = (cantidad < 0)", name="signo_segun_tipo"),
+        # La venta y la anulación dicen de qué venta son; el pedido y la liberación, de qué
+        # pedido; la producción, de ninguno.
+        CheckConstraint(
+            "(tipo IN ('venta', 'anulacion')) = (venta_id IS NOT NULL)", name="venta_segun_tipo"
+        ),
+        CheckConstraint(
+            "(tipo IN ('pedido', 'liberacion')) = (pedido_id IS NOT NULL)",
+            name="pedido_segun_tipo",
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -44,6 +53,8 @@ class MovimientoDeStock(Base):
 
     # De qué venta salió (o a qué venta anulada corresponde). Vacío en la producción.
     venta_id: Mapped[int | None] = mapped_column(ForeignKey("ventas.id"), index=True)
+    # De qué pedido por cobrar es la reserva (o su liberación).
+    pedido_id: Mapped[int | None] = mapped_column(ForeignKey("pedidos.id"), index=True)
 
     # Quién lo hizo: quien cargó la producción, vendió o anuló.
     usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
