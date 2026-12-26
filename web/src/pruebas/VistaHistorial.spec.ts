@@ -113,6 +113,29 @@ describe('VistaHistorial', () => {
     expect(vista.text()).not.toContain('Ver más')
   })
 
+  it('al tocar una venta se abre su detalle; al anularla queda tachada', async () => {
+    simularFetch(
+      respuesta(200, pagina([venta(1)])),
+      respuesta(200, venta(1, { anulada: true, anulada_en: '2026-12-26T23:50:00Z' })),
+    )
+    const vista = await montar()
+
+    await vista.get('button.venta').trigger('click')
+    expect(vista.find('dialog').exists()).toBe(true)
+
+    const enLaVentana = (texto: string) =>
+      vista
+        .get('dialog')
+        .findAll('button')
+        .find((b) => b.text() === texto)!
+    await enLaVentana('Anular venta').trigger('click')
+    await enLaVentana('Sí, anular').trigger('click')
+    await flushPromises()
+
+    expect(vista.find('dialog').exists()).toBe(false)
+    expect(vista.get('button.venta').classes()).toContain('venta--anulada')
+  })
+
   it('si falla, muestra el error y deja reintentar', async () => {
     simularFetch(
       errorDeApi(500, 'error_del_servidor', 'Algo salió mal.'),

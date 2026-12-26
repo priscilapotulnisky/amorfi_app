@@ -111,3 +111,8 @@ export function listarVentas(filtros: FiltrosDeVentas = {}): Promise<Pagina<Vent
   const consulta = parametros.toString()
   return api.obtener<Pagina<Venta>>(`/ventas${consulta ? `?${consulta}` : ''}`)
 }
+
+/** Anula una venta: deja de contar en la caja y su stock vuelve. Solo si su caja sigue abierta. */
+export function anularVenta(id: number): Promise<Venta> {
+  return api.crear<Venta>(`/ventas/${id}/anular`)
+}

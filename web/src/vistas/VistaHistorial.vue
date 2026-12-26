@@ -2,13 +2,14 @@
 /*
   El historial de ventas de un día (hoy, por defecto), de la más nueva a la más vieja.
   Las anuladas se ven tachadas. Si hay muchas, llegan de a páginas con "Ver más".
-  Lo ven los dos roles. (El detalle de cada venta se suma en el próximo paso.)
+  Al tocar una, se abre su detalle (y desde ahí se puede anular). Lo ven los dos roles.
 */
 import { onMounted, ref, watch } from 'vue'
 
 import BaseAviso from '@/componentes/BaseAviso.vue'
 import BaseBoton from '@/componentes/BaseBoton.vue'
 import BaseCampo from '@/componentes/BaseCampo.vue'
+import VentanaDetalleDeVenta from '@/componentes/VentanaDetalleDeVenta.vue'
 import { ErrorDeApi } from '@/servicios/api'
 import { listarVentas, type Venta } from '@/servicios/ventas'
 import { formatearHora, formatearPrecio } from '@/utilidades/formato'
@@ -23,6 +24,15 @@ const pagina = ref(1)
 const cargando = ref(true)
 const cargandoMas = ref(false)
 const error = ref('')
+// La venta que se está mirando en detalle (o null si la ventana está cerrada).
+const elegida = ref<Venta | null>(null)
+
+/** Al anularla, la venta se reemplaza en la lista (queda tachada) y se cierra el detalle. */
+function alAnular(anulada: Venta) {
+  const indice = ventas.value.findIndex((v) => v.id === anulada.id)
+  if (indice !== -1) ventas.value[indice] = anulada
+  elegida.value = null
+}
 
 // Cada carga lleva un número: si se cambia de día antes de que llegue la respuesta
 // anterior, esa respuesta se descarta.
@@ -107,21 +117,23 @@ onMounted(cargar)
       <p class="historial__cuenta">{{ total }} {{ total === 1 ? 'venta' : 'ventas' }}</p>
 
       <ul class="historial__lista">
-        <li
-          v-for="venta in ventas"
-          :key="venta.id"
-          class="venta"
-          :class="{ 'venta--anulada': venta.anulada }"
-        >
-          <span class="venta__hora">{{ formatearHora(venta.creada_en) }}</span>
-          <span class="venta__texto">
-            <span class="venta__items">{{ resumirItems(venta) }}</span>
-            <span class="venta__datos">
-              {{ textoDelPago(venta) }}{{ venta.cliente ? ` · ${venta.cliente}` : ''
-              }}{{ venta.anulada ? ' · Anulada' : '' }}
+        <li v-for="venta in ventas" :key="venta.id">
+          <button
+            type="button"
+            class="venta"
+            :class="{ 'venta--anulada': venta.anulada }"
+            @click="elegida = venta"
+          >
+            <span class="venta__hora">{{ formatearHora(venta.creada_en) }}</span>
+            <span class="venta__texto">
+              <span class="venta__items">{{ resumirItems(venta) }}</span>
+              <span class="venta__datos">
+                {{ textoDelPago(venta) }}{{ venta.cliente ? ` · ${venta.cliente}` : ''
+                }}{{ venta.anulada ? ' · Anulada' : '' }}
+              </span>
             </span>
-          </span>
-          <span class="venta__total">{{ formatearPrecio(venta.total) }}</span>
+            <span class="venta__total">{{ formatearPrecio(venta.total) }}</span>
+          </button>
         </li>
       </ul>
 
@@ -135,6 +147,13 @@ onMounted(cargar)
         Ver más ({{ total - ventas.length }})
       </BaseBoton>
     </template>
+
+    <VentanaDetalleDeVenta
+      v-if="elegida"
+      :venta="elegida"
+      @anulada="alAnular"
+      @cerrar="elegida = null"
+    />
   </div>
 </template>
 
@@ -183,10 +202,20 @@ onMounted(cargar)
   display: flex;
   align-items: center;
   gap: var(--espacio-3);
+  width: 100%;
   padding: var(--espacio-3) var(--espacio-4);
+  background: none;
+  border: none;
+  color: var(--texto);
+  text-align: left;
+  cursor: pointer;
 }
 
-.venta + .venta {
+.venta:hover {
+  background: var(--crema);
+}
+
+li + li .venta {
   border-top: 1px solid var(--crema-borde);
 }
 
