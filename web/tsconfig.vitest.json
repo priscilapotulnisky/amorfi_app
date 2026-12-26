@@ -1,0 +1,16 @@
+{
+  // Hereda la configuración de la app (ej.: "@/...") y usa la de Node para las pruebas.
+  "extends": ["./tsconfig.app.json", "./tsconfig.node.json"],
+
+  // Solo las pruebas (el código de la app que importan se incluye solo).
+  "include": ["src/pruebas/**/*", "env.d.ts"],
+  "exclude": [],
+
+  "compilerOptions": {
+    // Vitest corre en Node, con un navegador simulado (jsdom).
+    "types": ["node", "vitest/jsdom"],
+
+    // Archivo que usa vue-tsc para revisar más rápido la próxima vez (fuera de la raíz).
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.vitest.tsbuildinfo"
+  }
+}
