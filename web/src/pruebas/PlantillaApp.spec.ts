@@ -54,9 +54,10 @@ describe('PlantillaApp', () => {
   })
 
   it('salir avisa a la API y vuelve al login', async () => {
-    // El inicio pide primero la caja y el stock; después viene la salida.
+    // El inicio pide primero la caja, el stock y los pedidos por cobrar; después viene la salida.
     const fetch = simularFetch(
       errorDeApi(404, 'no_hay_caja_abierta'),
+      respuesta(200, []),
       respuesta(200, []),
       respuesta(204),
     )
@@ -66,7 +67,7 @@ describe('PlantillaApp', () => {
     await plantilla.get('.encabezado__salir').trigger('click')
     await flushPromises()
 
-    expect(llamada(fetch, 2).metodo).toBe('DELETE')
+    expect(llamada(fetch, 3).metodo).toBe('DELETE')
     expect(useSesion().entro).toBe(false)
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('login'))
   })

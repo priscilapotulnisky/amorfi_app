@@ -3,6 +3,8 @@
   La caja del día: sus números, cuánto debería haber en cada medio y los gastos (que se
   cargan y se anulan acá). Si no hay ninguna abierta, deja abrirla. La ven y la manejan
   los dos roles. Al cerrarla, muestra la foto del cierre y deja abrir la siguiente.
+  Si quedan pedidos por cobrar, el cierre lo avisa (se puede cerrar igual: los pedidos
+  no son de ninguna caja y se cobran con la siguiente).
 */
 import { onMounted, ref } from 'vue'
 
@@ -22,6 +24,7 @@ import {
   type Caja,
   type Gasto,
 } from '@/servicios/caja'
+import { listarPedidosPendientes } from '@/servicios/pedidos'
 import { formatearFechaYHora, formatearHora, formatearPrecio } from '@/utilidades/formato'
 
 const caja = ref<Caja | null>(null)
@@ -34,6 +37,8 @@ const confirmandoCierre = ref(false)
 // La caja que se acaba de cerrar (su foto), hasta que se abre la siguiente.
 const cerrada = ref<Caja | null>(null)
 const abriendoOtra = ref(false)
+// Cuántos pedidos quedan sin cobrar al momento de cerrar (null: no se pudo saber).
+const pedidosSinCobrar = ref<number | null>(null)
 
 /** Vuelve a pedir la caja sin mostrar "Cargando…" (después de un gasto, para ver los números nuevos). */
 async function refrescar() {
@@ -59,9 +64,18 @@ async function alAnularGasto() {
   await refrescar()
 }
 
+/** Cuántos pedidos faltan cobrar; si no se puede saber, no se avisa (el cierre sigue igual). */
+async function contarPedidosSinCobrar() {
+  try {
+    pedidosSinCobrar.value = (await listarPedidosPendientes()).length
+  } catch {
+    pedidosSinCobrar.value = null
+  }
+}
+
 /** Antes de confirmar, los números al día (alguien pudo haber vendido mientras tanto). */
 async function pedirCierre() {
-  await refrescar()
+  await Promise.all([refrescar(), contarPedidosSinCobrar()])
   confirmandoCierre.value = true
 }
 
@@ -159,6 +173,14 @@ onMounted(cargar)
       @hecho="alCerrar"
       @cerrar="confirmandoCierre = false"
     >
+      <BaseAviso v-if="pedidosSinCobrar" tipo="error">
+        {{
+          pedidosSinCobrar === 1
+            ? 'Queda 1 pedido sin cobrar.'
+            : `Quedan ${pedidosSinCobrar} pedidos sin cobrar.`
+        }}
+        No entra en estos números: si cerrás, sigue guardado y se cobra con la próxima caja.
+      </BaseAviso>
       <p>Al cerrar, estos números quedan guardados:</p>
       <ResumenDeCaja :caja="caja" />
       <BaseAviso tipo="info">

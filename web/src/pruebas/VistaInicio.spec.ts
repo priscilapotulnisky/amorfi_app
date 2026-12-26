@@ -117,4 +117,24 @@ describe('VistaInicio', () => {
     const destinos = vista.findAllComponents(RouterLinkStub).map((l) => l.props('to'))
     expect(destinos).toEqual([{ name: 'vender' }, { name: 'caja' }, { name: 'stock' }])
   })
+
+  it('si hay pedidos por cobrar, lo recuerda con un acceso a Vender', async () => {
+    simularFetch(
+      respuesta(200, CAJA_ABIERTA),
+      respuesta(200, []),
+      respuesta(200, [{ id: 1 }, { id: 2 }]),
+    )
+    const vista = await montar()
+
+    const aviso = vista.get('.por-cobrar')
+    expect(aviso.text()).toContain('Hay 2 pedidos por cobrar')
+    expect(aviso.findComponent(RouterLinkStub).props('to')).toEqual({ name: 'vender' })
+  })
+
+  it('sin pedidos por cobrar, no dice nada', async () => {
+    simularFetch(respuesta(200, CAJA_ABIERTA), respuesta(200, []), respuesta(200, []))
+    const vista = await montar()
+
+    expect(vista.find('.por-cobrar').exists()).toBe(false)
+  })
 })

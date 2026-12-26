@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /*
   Pantalla de inicio: el resumen del día. Si la caja está abierta y cuánto se vendió,
-  qué productos están sin stock o con poco, y accesos directos a lo que más se usa.
-  La caja y el stock se piden por separado: si uno falla, el otro se muestra igual.
+  qué productos están sin stock o con poco, cuántos pedidos faltan cobrar y accesos
+  directos a lo que más se usa. Cada cosa se pide por separado: si una falla, lo demás
+  se muestra igual.
 */
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
@@ -10,6 +11,7 @@ import { RouterLink } from 'vue-router'
 import BaseTarjeta from '@/componentes/BaseTarjeta.vue'
 import { useSesion } from '@/almacenes/sesion'
 import { consultarCajaAbierta, type Caja } from '@/servicios/caja'
+import { listarPedidosPendientes } from '@/servicios/pedidos'
 import { consultarStock, type StockDeProducto } from '@/servicios/stock'
 import { formatearHora, formatearPrecio } from '@/utilidades/formato'
 import { nivelDeStock } from '@/utilidades/stock'
@@ -23,6 +25,9 @@ const errorDeCaja = ref(false)
 const stock = ref<StockDeProducto[]>([])
 const cargandoStock = ref(true)
 const errorDeStock = ref(false)
+
+// Cuántos pedidos faltan cobrar (0 también si no se pudo saber: es solo un recordatorio).
+const pedidosSinCobrar = ref(0)
 
 /** Los que están sin stock o con poco: primero los que no tienen, después por nombre. */
 const conPocoStock = computed(() =>
@@ -59,7 +64,15 @@ async function cargarStock() {
   }
 }
 
-onMounted(() => Promise.all([cargarCaja(), cargarStock()]))
+async function contarPedidosSinCobrar() {
+  try {
+    pedidosSinCobrar.value = (await listarPedidosPendientes()).length
+  } catch {
+    pedidosSinCobrar.value = 0
+  }
+}
+
+onMounted(() => Promise.all([cargarCaja(), cargarStock(), contarPedidosSinCobrar()]))
 </script>
 
 <template>
@@ -71,6 +84,15 @@ onMounted(() => Promise.all([cargarCaja(), cargarStock()]))
       <RouterLink :to="{ name: 'caja' }" class="acceso">Caja</RouterLink>
       <RouterLink :to="{ name: 'stock' }" class="acceso">Stock</RouterLink>
     </nav>
+
+    <RouterLink v-if="pedidosSinCobrar" :to="{ name: 'vender' }" class="por-cobrar">
+      {{
+        pedidosSinCobrar === 1
+          ? 'Hay 1 pedido por cobrar'
+          : `Hay ${pedidosSinCobrar} pedidos por cobrar`
+      }}
+      <span aria-hidden="true">→</span>
+    </RouterLink>
 
     <BaseTarjeta titulo="Caja">
       <p v-if="cargandoCaja" class="inicio__nota" role="status">Cargando…</p>
@@ -168,6 +190,21 @@ onMounted(() => Promise.all([cargarCaja(), cargarStock()]))
 
 .acceso--principal:hover {
   background: var(--rojo-fuerte);
+}
+
+.por-cobrar {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--espacio-3) var(--espacio-4);
+  border-radius: var(--redondeo);
+  background: var(--crema);
+  color: var(--texto);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.por-cobrar:hover {
+  background: var(--crema-borde);
 }
 
 .inicio__nota {

@@ -261,13 +261,14 @@ describe('VistaCaja: cerrar', () => {
     const fetch = simularFetch(
       respuesta(200, CAJA_ABIERTA),
       respuesta(200, { ...CAJA_ABIERTA, efectivo_esperado: 40000 }),
+      respuesta(200, []),
     )
     const vista = await montar()
 
     await boton(vista, 'Cerrar caja').trigger('click')
     await flushPromises()
 
-    expect(fetch).toHaveBeenCalledTimes(2) // volvió a pedir la caja, todavía no la cerró
+    expect(fetch).toHaveBeenCalledTimes(3) // la caja y los pedidos al día; todavía no la cerró
     const ventana = vista.get('dialog')
     expect(ventana.text()).toContain(formatearPrecio(40000))
     expect(ventana.text()).toContain('ya no se pueden anular')
@@ -277,6 +278,7 @@ describe('VistaCaja: cerrar', () => {
     const fetch = simularFetch(
       respuesta(200, CAJA_ABIERTA),
       respuesta(200, CAJA_ABIERTA),
+      respuesta(200, []),
       respuesta(200, CERRADA),
     )
     const vista = await montar()
@@ -286,7 +288,7 @@ describe('VistaCaja: cerrar', () => {
     await boton(vista, 'Cerrar caja', 'dialog').trigger('click')
     await flushPromises()
 
-    const pedido = llamada(fetch, 2)
+    const pedido = llamada(fetch, 3)
     expect([pedido.metodo, pedido.direccion]).toEqual(['POST', '/api/caja/cerrar'])
     expect(vista.find('dialog').exists()).toBe(false)
     expect(vista.text()).toContain('Caja cerrada a las 22:30.')
@@ -298,6 +300,7 @@ describe('VistaCaja: cerrar', () => {
     simularFetch(
       respuesta(200, CAJA_ABIERTA),
       respuesta(200, CAJA_ABIERTA),
+      respuesta(200, []),
       respuesta(200, CERRADA),
       respuesta(201, { ...CAJA_ABIERTA, id: 2 }),
     )
@@ -318,10 +321,41 @@ describe('VistaCaja: cerrar', () => {
     expect(vista.text()).not.toContain('Caja cerrada a las')
   })
 
+  it('si quedan pedidos sin cobrar, lo avisa (y deja cerrar igual)', async () => {
+    simularFetch(
+      respuesta(200, CAJA_ABIERTA),
+      respuesta(200, CAJA_ABIERTA),
+      respuesta(200, [{ id: 1 }, { id: 2 }]),
+    )
+    const vista = await montar()
+
+    await boton(vista, 'Cerrar caja').trigger('click')
+    await flushPromises()
+
+    const ventana = vista.get('dialog')
+    expect(ventana.text()).toContain('Quedan 2 pedidos sin cobrar.')
+    expect(boton(vista, 'Cerrar caja', 'dialog').attributes('disabled')).toBeUndefined()
+  })
+
+  it('sin pedidos pendientes (o si no se pudo saber), no avisa nada', async () => {
+    simularFetch(
+      respuesta(200, CAJA_ABIERTA),
+      respuesta(200, CAJA_ABIERTA),
+      errorDeApi(500, 'error_del_servidor'),
+    )
+    const vista = await montar()
+
+    await boton(vista, 'Cerrar caja').trigger('click')
+    await flushPromises()
+
+    expect(vista.get('dialog').text()).not.toContain('sin cobrar')
+  })
+
   it('si el cierre falla, lo dice y la caja sigue abierta', async () => {
     simularFetch(
       respuesta(200, CAJA_ABIERTA),
       respuesta(200, CAJA_ABIERTA),
+      respuesta(200, []),
       errorDeApi(409, 'no_hay_caja_abierta', 'No hay ninguna caja abierta.'),
     )
     const vista = await montar()
