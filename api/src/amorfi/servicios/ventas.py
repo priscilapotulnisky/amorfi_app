@@ -312,9 +312,10 @@ def registrar_venta(datos: DatosDeVenta, usuario_id: int) -> Venta:
 
     Lanza un ErrorDeVenta (con un mensaje claro) si algo no está bien: un producto que
     no existe o está desactivado, un miti miti que no es de pizzas, un descuento mayor
-    que el subtotal, pagos que no suman el total, falta de stock, no hay caja abierta...
+    que el subtotal, pagos que no suman el total, no hay caja abierta...
     En ese caso no se guarda nada. Si todo está bien, la venta queda en la caja abierta
-    y se descuenta el stock de lo vendido.
+    y se descuenta el stock de lo vendido (si no alcanzaba, lo que faltaba se anota como
+    producción hecha en el momento).
     """
     # Primero, sin bloquear, para avisar enseguida si no hay caja.
     if cajas.buscar_abierta() is None:
@@ -328,7 +329,7 @@ def registrar_venta(datos: DatosDeVenta, usuario_id: int) -> Venta:
     # productos (para que dos operaciones no queden esperándose entre sí).
     caja = caja_para_vender()
     unidades = stock.unidades_que_llevan_stock(cotizacion.items, disponibles)
-    stock.reservar(unidades, disponibles)
+    stock.reservar(unidades, usuario_id)
 
     venta = Venta(
         usuario_id=usuario_id,

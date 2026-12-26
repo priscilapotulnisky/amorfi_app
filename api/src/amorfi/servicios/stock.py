@@ -3,6 +3,9 @@ devolver lo de las ventas (esto último lo usa el servicio de ventas).
 
 El stock no se guarda como un número: es la suma de los movimientos de cada producto
 (la producción suma, las ventas restan y sus anulaciones devuelven).
+
+Sin stock se puede vender igual: lo que falta se armó en el momento, así que se anota
+solo como producción. Así el stock nunca queda negativo ni desfasado de lo real.
 """
 
 from collections.abc import Iterable, Sequence
@@ -17,7 +20,6 @@ from amorfi.modelos import (
     TipoDeMovimiento,
 )
 from amorfi.repositorios import movimientos_de_stock, productos, transaccion
-from amorfi.servicios.precios import ErrorDeVenta
 from amorfi.servicios.productos import ProductoNoEncontrado
 
 # Solo estas categorías llevan stock. Las pizzas, "otro" y los ítems libres, no.
@@ -48,40 +50,6 @@ class CantidadInvalida(Exception):
 class ProduccionVacia(Exception):
     def __init__(self) -> None:
         super().__init__("La producción tiene que tener al menos un producto.")
-
-
-@dataclass(frozen=True)
-class Faltante:
-    """Un producto del que no alcanza el stock para una venta."""
-
-    producto_id: int
-    nombre: str
-    pedido: int
-    disponible: int
-
-
-class StockInsuficiente(ErrorDeVenta):
-    codigo = "stock_insuficiente"
-
-    def __init__(self, faltantes: Sequence[Faltante]) -> None:
-        detalle = "; ".join(
-            f"{f.nombre} (se piden {f.pedido}, hay {f.disponible})" for f in faltantes
-        )
-        super().__init__(f"No hay stock suficiente: {detalle}.")
-        self.faltantes = list(faltantes)
-
-    def extra(self) -> dict[str, object]:
-        return {
-            "faltantes": [
-                {
-                    "producto_id": f.producto_id,
-                    "nombre": f.nombre,
-                    "pedido": f.pedido,
-                    "disponible": f.disponible,
-                }
-                for f in self.faltantes
-            ]
-        }
 
 
 @dataclass(frozen=True)
@@ -168,25 +136,37 @@ def unidades_que_llevan_stock(
     return unidades
 
 
-def reservar(unidades: dict[int, int], productos_de_la_venta: dict[int, Producto]) -> None:
-    """Bloquea los productos y controla que alcance el stock.
+def reservar(unidades: dict[int, int], usuario_id: int) -> dict[int, int]:
+    """Bloquea los productos y, si no alcanza el stock, anota lo que falta como producción.
+
+    Lo que falta se armó en el momento (ej.: piden 3 de carne, quedan 0 y se arman 3):
+    se anota como producción para que, después de la venta, el stock quede en 0 y no en
+    negativo. Devuelve cuántas se armaron de cada producto: {id: unidades}.
 
     El bloqueo dura hasta que la venta se guarda (o se descarta): si otra venta de los
-    mismos productos llega a la vez, espera y después controla con el stock ya
-    descontado. Así nunca se vende lo que no hay. Lanza StockInsuficiente.
+    mismos productos llega a la vez, espera y después calcula con el stock ya descontado
+    (si no, las dos verían "queda 1" y ninguna anotaría lo que se armó).
     """
     if not unidades:
-        return
+        return {}
     productos.bloquear(set(unidades))
     stock = movimientos_de_stock.stock_por_producto(set(unidades))
 
-    faltantes = [
-        Faltante(producto_id, productos_de_la_venta[producto_id].nombre, pedido, disponible)
+    armadas = {
+        producto_id: pedido - disponible
         for producto_id, pedido in sorted(unidades.items())
         if pedido > (disponible := stock.get(producto_id, 0))
-    ]
-    if faltantes:
-        raise StockInsuficiente(faltantes)
+    }
+    movimientos_de_stock.agregar_varios(
+        MovimientoDeStock(
+            producto_id=producto_id,
+            tipo=TipoDeMovimiento.PRODUCCION,
+            cantidad=cantidad,
+            usuario_id=usuario_id,
+        )
+        for producto_id, cantidad in armadas.items()
+    )
+    return armadas
 
 
 def descontar_venta(venta_id: int, unidades: dict[int, int], usuario_id: int) -> None:

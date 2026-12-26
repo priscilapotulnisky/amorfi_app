@@ -1,4 +1,5 @@
-"""Pruebas del stock en las ventas: descontar al vender, rechazar sin stock, devolver al anular."""
+"""Pruebas del stock en las ventas: descontar al vender, anotar lo que se arma en el momento
+y devolver al anular."""
 
 import threading
 import time
@@ -15,7 +16,6 @@ from amorfi.servicios.caja import abrir_caja
 from amorfi.servicios.productos import DatosDeProducto, crear_producto
 from amorfi.servicios.stock import (
     ItemDeProduccion,
-    StockInsuficiente,
     cargar_produccion,
     consultar_stock,
 )
@@ -69,6 +69,16 @@ def stock_por_nombre() -> dict[str, int]:
     return {s.producto.nombre: s.cantidad for s in consultar_stock()}
 
 
+def producido(producto_id: int) -> list[int]:
+    """Las cantidades de cada movimiento de producción del producto, en orden."""
+    movimientos = (
+        db.session.query(MovimientoDeStock)
+        .filter_by(producto_id=producto_id, tipo=TipoDeMovimiento.PRODUCCION)
+        .order_by(MovimientoDeStock.id)
+    )
+    return [m.cantidad for m in movimientos]
+
+
 # --- Vender ---
 
 
@@ -90,39 +100,53 @@ def test_cada_producto_es_un_movimiento_de_venta(ids: dict[str, int]) -> None:
 
 
 def test_el_mismo_producto_en_varios_items_se_suma(ids: dict[str, int]) -> None:
-    # 6 + 6 = 12 de carne, y hay 10: no alcanza, aunque cada ítem solo sí alcanzaría.
-    with pytest.raises(StockInsuficiente):
-        vender(ids, [ItemDeProducto(ids["carne"], 6), ItemDeProducto(ids["carne"], 6)], 26400)
+    # 6 + 6 = 12 de carne, y hay 10: se arman 2 en el momento (aunque cada ítem solo
+    # alcanzaría).
+    vender(ids, [ItemDeProducto(ids["carne"], 6), ItemDeProducto(ids["carne"], 6)], 26400)
+
+    assert producido(ids["carne"]) == [10, 2]
+    assert stock_por_nombre()["Carne"] == 0
 
 
 def test_se_puede_vender_todo_lo_que_hay(ids: dict[str, int]) -> None:
     vender(ids, [ItemDeProducto(ids["humita"], 5)], 11000)
 
     assert stock_por_nombre()["Humita"] == 0
+    assert producido(ids["humita"]) == [5]  # alcanzó: no se anotó nada más
 
 
-def test_sin_stock_no_se_vende_ni_se_guarda_nada(ids: dict[str, int]) -> None:
-    with pytest.raises(StockInsuficiente) as error:
-        vender(
-            ids,
-            [
-                ItemDeProducto(ids["carne"], 2),  # alcanza
-                ItemDeProducto(ids["humita"], 6),  # hay 5
-                ItemDeProducto(ids["fatay"]),  # nunca se cocinó
-            ],
-            21100,
-        )
-
-    assert str(error.value) == (
-        "No hay stock suficiente: Humita (se piden 6, hay 5); Fatay (se piden 1, hay 0)."
+def test_sin_stock_se_vende_y_lo_que_falta_se_anota_como_produccion(
+    ids: dict[str, int],
+) -> None:
+    vender(
+        ids,
+        [
+            ItemDeProducto(ids["carne"], 2),  # alcanza
+            ItemDeProducto(ids["humita"], 6),  # hay 5: se arma 1
+            ItemDeProducto(ids["fatay"]),  # nunca se cocinó: se arma 1
+        ],
+        21100,
     )
-    assert [(f.nombre, f.pedido, f.disponible) for f in error.value.faltantes] == [
-        ("Humita", 6, 5),
-        ("Fatay", 1, 0),
-    ]
-    db.session.rollback()  # como hace la app al terminar el pedido
-    assert db.session.query(Venta).count() == 0
-    assert stock_por_nombre()["Carne"] == 10  # la carne tampoco se descontó
+
+    # Nada queda negativo: lo que se armó en el momento se vendió.
+    stock_actual = stock_por_nombre()
+    assert (stock_actual["Carne"], stock_actual["Humita"], stock_actual["Fatay"]) == (8, 0, 0)
+    assert producido(ids["humita"]) == [5, 1]
+    assert producido(ids["fatay"]) == [1]
+    armado = db.session.query(MovimientoDeStock).filter_by(producto_id=ids["fatay"]).first()
+    assert armado is not None
+    assert (armado.venta_id, armado.usuario_id) == (None, ids["usuario"])
+
+
+def test_anular_una_venta_con_algo_armado_en_el_momento_lo_devuelve_todo(
+    ids: dict[str, int],
+) -> None:
+    venta = vender(ids, [ItemDeProducto(ids["humita"], 6)], 13200)
+
+    anular_venta(venta.id, ids["usuario"])
+
+    # Las 6 existen (5 de antes + 1 armada) y no se vendieron.
+    assert stock_por_nombre()["Humita"] == 6
 
 
 def test_lo_que_no_lleva_stock_se_vende_sin_produccion(ids: dict[str, int]) -> None:
@@ -166,14 +190,15 @@ def test_lo_devuelto_se_puede_volver_a_vender(ids: dict[str, int]) -> None:
 # --- Dos ventas a la vez ---
 
 
-def test_dos_ventas_a_la_vez_no_venden_la_ultima_empanada_dos_veces(
+def test_dos_ventas_a_la_vez_de_la_ultima_unidad_anotan_lo_que_se_armo(
     app: Flask, ids: dict[str, int], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # Hay 2 flanes: se vende 1 para que quede exactamente 1.
     vender(ids, [ItemDeProducto(ids["flan"])], 6000)
 
     # El control de stock se demora a propósito: así las dos ventas seguro se cruzan.
-    # Sin el bloqueo, las dos leerían "hay 1" y las dos venderían.
+    # Sin el bloqueo, las dos leerían "queda 1", ninguna anotaría el flan que se armó
+    # y el stock terminaría en -1.
     consultar_original = movimientos_de_stock.stock_por_producto
 
     def consultar_lento(productos: set[int] | None = None) -> dict[int, int]:
@@ -190,11 +215,8 @@ def test_dos_ventas_a_la_vez_no_venden_la_ultima_empanada_dos_veces(
         # Cada hilo tiene su propia conexión a la base, como dos pedidos de verdad.
         with app.app_context():
             largada.wait()
-            try:
-                vender(ids, [ItemDeProducto(ids["flan"])], 6000)
-                resultados.append("vendida")
-            except StockInsuficiente:
-                resultados.append("sin stock")
+            vender(ids, [ItemDeProducto(ids["flan"])], 6000)
+            resultados.append("vendida")
 
     hilos = [threading.Thread(target=vender_en_otro_hilo) for _ in range(2)]
     for hilo in hilos:
@@ -202,18 +224,19 @@ def test_dos_ventas_a_la_vez_no_venden_la_ultima_empanada_dos_veces(
     for hilo in hilos:
         hilo.join(timeout=10)
 
-    assert sorted(resultados) == ["sin stock", "vendida"]
+    assert resultados == ["vendida", "vendida"]
     db.session.rollback()  # para leer lo que guardaron los otros hilos
     monkeypatch.undo()
     assert stock_por_nombre()["Flan"] == 0
-    movimientos = db.session.query(MovimientoDeStock).filter_by(producto_id=ids["flan"]).all()
-    assert sum(m.cantidad for m in movimientos) == 0
+    assert producido(ids["flan"]) == [2, 1]  # la producción de antes y el que se armó
 
 
 # --- La ruta ---
 
 
-def test_la_ruta_dice_que_falta(cliente: FlaskClient, ids: dict[str, int]) -> None:
+def test_la_ruta_vende_aunque_no_alcance_el_stock(
+    cliente: FlaskClient, ids: dict[str, int]
+) -> None:
     entrar_como(cliente, "empleado")
 
     respuesta = enviar(
@@ -228,9 +251,5 @@ def test_la_ruta_dice_que_falta(cliente: FlaskClient, ids: dict[str, int]) -> No
         },
     )
 
-    assert respuesta.status_code == 400
-    assert respuesta.get_json()["error"] == {
-        "codigo": "stock_insuficiente",
-        "mensaje": "No hay stock suficiente: Flan (se piden 3, hay 2).",
-        "faltantes": [{"producto_id": ids["flan"], "nombre": "Flan", "pedido": 3, "disponible": 2}],
-    }
+    assert respuesta.status_code == 201
+    assert stock_por_nombre()["Flan"] == 0
