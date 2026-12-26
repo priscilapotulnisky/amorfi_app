@@ -81,3 +81,15 @@ export async function cambiarPreciosDeCategoria(
   })
   return respuesta.productos_actualizados
 }
+
+/** Lo que se puede cambiar de una promo (solo se manda lo que cambia). */
+export interface CambiosDePromo {
+  precio_efectivo?: number
+  precio_transferencia?: number | null // null: solo en efectivo
+  activo?: boolean
+}
+
+/** Cambia los precios o el estado de una promo (solo el administrador). */
+export function modificarPromo(id: number, cambios: CambiosDePromo): Promise<Promo> {
+  return api.modificar<Promo>(`/promos/${id}`, cambios)
+}

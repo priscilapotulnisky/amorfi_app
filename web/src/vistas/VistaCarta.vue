@@ -10,6 +10,7 @@ import BaseBoton from '@/componentes/BaseBoton.vue'
 import BaseCampo from '@/componentes/BaseCampo.vue'
 import FormularioPreciosDeCategoria from '@/componentes/FormularioPreciosDeCategoria.vue'
 import FormularioProducto from '@/componentes/FormularioProducto.vue'
+import FormularioPromo from '@/componentes/FormularioPromo.vue'
 import PreciosDeLaCarta from '@/componentes/PreciosDeLaCarta.vue'
 import { useSesion } from '@/almacenes/sesion'
 import { ErrorDeApi } from '@/servicios/api'
@@ -43,6 +44,15 @@ function alGuardar(guardado: Producto) {
   if (indice === -1) productos.value.push(guardado)
   else productos.value[indice] = guardado
   formulario.value = null
+}
+
+// La promo que se está editando (o null si la ventana está cerrada).
+const promoEditada = ref<Promo | null>(null)
+
+function alGuardarPromo(guardada: Promo) {
+  const indice = promos.value.findIndex((p) => p.id === guardada.id)
+  if (indice !== -1) promos.value[indice] = guardada
+  promoEditada.value = null
 }
 
 // La ventana para cambiar los precios de una categoría entera (o null si está cerrada).
@@ -169,6 +179,15 @@ onMounted(cargar)
               :efectivo="promo.precio_efectivo"
               :transferencia="promo.precio_transferencia"
             />
+            <button
+              v-if="sesion.esAdministrador"
+              type="button"
+              class="item__editar"
+              :aria-label="`Editar ${promo.nombre}`"
+              @click="promoEditada = promo"
+            >
+              Editar
+            </button>
           </li>
         </ul>
       </section>
@@ -179,6 +198,13 @@ onMounted(cargar)
       :producto="formulario.producto"
       @guardado="alGuardar"
       @cerrar="formulario = null"
+    />
+
+    <FormularioPromo
+      v-if="promoEditada"
+      :promo="promoEditada"
+      @guardado="alGuardarPromo"
+      @cerrar="promoEditada = null"
     />
 
     <FormularioPreciosDeCategoria

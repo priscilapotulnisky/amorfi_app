@@ -216,6 +216,21 @@ describe('VistaCarta: lo del administrador', () => {
     expect(vista.text()).toContain('2.600')
   })
 
+  it('el administrador edita una promo y la carta se actualiza', async () => {
+    useSesion().usuario = { ...ANA, rol: 'administrador' }
+    const vista = await montarConLaCarta()
+
+    await vista.get('[aria-label="Editar Docena"]').trigger('click')
+    const ventana = vista.findComponent({ name: 'FormularioPromo' })
+    expect(ventana.props('promo')).toMatchObject({ id: 9 })
+
+    ventana.vm.$emit('guardado', { ...PROMOS[0], precio_efectivo: 27000 })
+    await flushPromises()
+
+    expect(vista.find('dialog').exists()).toBe(false)
+    expect(vista.text()).toContain('27.000')
+  })
+
   it('el empleado no ve el botón para cambiar precios', async () => {
     const vista = await montarConLaCarta()
 
