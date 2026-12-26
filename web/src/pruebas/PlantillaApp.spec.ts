@@ -8,7 +8,7 @@ import { useSesion } from '@/almacenes/sesion'
 import App from '@/App.vue'
 import { opcionesPara } from '@/componentes/menu'
 
-import { ANA, llamada, respuesta, simularFetch } from './ayudantes'
+import { ANA, errorDeApi, llamada, respuesta, simularFetch } from './ayudantes'
 
 let pinia: Pinia
 let router: Router
@@ -54,13 +54,19 @@ describe('PlantillaApp', () => {
   })
 
   it('salir avisa a la API y vuelve al login', async () => {
-    const fetch = simularFetch(respuesta(204))
+    // El inicio pide primero la caja y el stock; después viene la salida.
+    const fetch = simularFetch(
+      errorDeApi(404, 'no_hay_caja_abierta'),
+      respuesta(200, []),
+      respuesta(204),
+    )
     const plantilla = montar()
+    await flushPromises()
 
     await plantilla.get('.encabezado__salir').trigger('click')
     await flushPromises()
 
-    expect(llamada(fetch, 0).metodo).toBe('DELETE')
+    expect(llamada(fetch, 2).metodo).toBe('DELETE')
     expect(useSesion().entro).toBe(false)
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('login'))
   })
