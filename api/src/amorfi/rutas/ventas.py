@@ -5,6 +5,7 @@ from flask_jwt_extended import get_current_user
 
 from amorfi.autenticacion import requiere_rol
 from amorfi.errores import respuesta_de_error
+from amorfi.esquemas.historial import FiltrosDeVentasConsulta, pagina_json
 from amorfi.esquemas.ventas import (
     DatosDeVentaNueva,
     ItemDeProductoNuevo,
@@ -13,7 +14,8 @@ from amorfi.esquemas.ventas import (
     VentaDetalle,
 )
 from amorfi.modelos import Rol, Usuario, Venta
-from amorfi.rutas.validacion import validar_json
+from amorfi.rutas.validacion import validar_consulta, validar_json
+from amorfi.servicios import historial
 from amorfi.servicios import ventas as servicio_ventas
 from amorfi.servicios.precios import ErrorDeVenta
 
@@ -68,6 +70,25 @@ def registrar_venta() -> tuple[Response, int]:
     return jsonify(detalle(venta)), 201
 
 
+@ventas.get("/ventas")
+@requiere_rol(*LOS_DOS_ROLES)
+def listar_ventas() -> Response:
+    """El historial: las ventas de la más nueva a la más vieja, de a páginas.
+
+    Filtros opcionales: desde y hasta (días, incluidos), caja_id e incluir_anuladas.
+    """
+    filtros = validar_consulta(FiltrosDeVentasConsulta)
+    pagina = historial.listar_ventas(historial.FiltrosDeVentas(**filtros.model_dump()))
+    return jsonify(
+        pagina_json(
+            [detalle(venta) for venta in pagina.elementos],
+            pagina.total,
+            pagina.pagina,
+            pagina.por_pagina,
+        )
+    )
+
+
 @ventas.get("/ventas/<int:id_venta>")
 @requiere_rol(*LOS_DOS_ROLES)
 def consultar_venta(id_venta: int) -> Response | tuple[Response, int]:
@@ -90,4 +111,6 @@ def anular_venta(id_venta: int) -> Response | tuple[Response, int]:
         return venta_no_encontrada()
     except servicio_ventas.VentaYaAnulada as error:
         return respuesta_de_error("venta_ya_anulada", str(error), 409)
+    except servicio_ventas.VentaDeCajaCerrada as error:
+        return respuesta_de_error("caja_cerrada", str(error), 409)
     return jsonify(detalle(venta))

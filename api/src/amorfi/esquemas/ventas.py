@@ -94,6 +94,7 @@ class VentaDetalle(BaseModel):
     id: int
     creada_en: datetime
     usuario_id: int
+    caja_id: int
     medio_de_precios: MedioDePago
     subtotal: int
     descuento_promos: int

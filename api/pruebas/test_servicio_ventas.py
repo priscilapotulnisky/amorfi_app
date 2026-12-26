@@ -4,6 +4,7 @@ import pytest
 
 from amorfi.extensiones import db
 from amorfi.modelos import Categoria, MedioDePago, Rol, TipoDeItem, Venta
+from amorfi.servicios.caja import abrir_caja
 from amorfi.servicios.precios import DescuentoInvalido, PagoInvalido
 from amorfi.servicios.productos import (
     DatosDeProducto,
@@ -44,6 +45,7 @@ def ids() -> dict[str, int]:
     ids = {clave: crear_producto(datos).id for clave, datos in productos.items()}
     modificar_producto(ids["vieja"], activo=False)
     cargar_produccion([ItemDeProduccion(ids["carne"], 100)], usuario.id)
+    abrir_caja(0, 0, usuario.id)
     return {"usuario": usuario.id, **ids}
 
 
