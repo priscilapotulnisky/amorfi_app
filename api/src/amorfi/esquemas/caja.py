@@ -60,6 +60,7 @@ class CajaDetalle(BaseModel):
     cantidad_de_ventas: int
     ventas_efectivo: int
     ventas_transferencia: int
+    ventas_credito: int  # entra a Mercado Pago: suma a transferencia_esperada
     total_vendido: int
     gastos_efectivo: int
     gastos_transferencia: int

@@ -5,7 +5,7 @@ from collections.abc import Callable
 import pytest
 
 from amorfi.extensiones import db
-from amorfi.modelos import Categoria, FormaDePizza, MedioDePago, Rol, TipoDeItem, Venta
+from amorfi.modelos import Categoria, FormaDePizza, MedioDePrecios, Rol, TipoDeItem, Venta
 from amorfi.servicios.caja import abrir_caja
 from amorfi.servicios.precios import DescuentoInvalido, PagoInvalido
 from amorfi.servicios.productos import (
@@ -30,8 +30,9 @@ from amorfi.servicios.ventas import (
 
 pytestmark = pytest.mark.usefixtures("bd")
 
-EFECTIVO = MedioDePago.EFECTIVO
-TRANSFERENCIA = MedioDePago.TRANSFERENCIA
+EFECTIVO = MedioDePrecios.EFECTIVO
+TRANSFERENCIA = MedioDePrecios.TRANSFERENCIA
+CREDITO = MedioDePrecios.CREDITO
 
 
 @pytest.fixture
@@ -56,10 +57,11 @@ def vender(
     items: list[ItemPedido],
     efectivo: int,
     transferencia: int = 0,
-    medio: MedioDePago = EFECTIVO,
+    medio: MedioDePrecios = EFECTIVO,
     descuento: int = 0,
+    credito: int = 0,
 ) -> Venta:
-    datos = DatosDeVenta(medio, items, efectivo, transferencia, descuento)
+    datos = DatosDeVenta(medio, items, efectivo, transferencia, descuento, pagado_credito=credito)
     return registrar_venta(datos, ids["usuario"])
 
 
@@ -93,6 +95,26 @@ def test_con_precios_de_transferencia_se_cobra_ese_precio(ids: dict[str, int]) -
     )
 
     assert venta.total == 8500
+
+
+def test_con_credito_todo_sale_el_precio_de_transferencia_mas_10(ids: dict[str, int]) -> None:
+    venta = vender(
+        ids,
+        [
+            ItemDeProducto(ids["muzza"], forma=FormaDePizza.PIEDRA),  # 8500 + 10% = 9350
+            # Como por transferencia: 4250 + 4500 = 8750 -> 9000; + 10% = 9900
+            ItemMitiMiti(ids["muzza"], ids["fugazzeta"], forma=FormaDePizza.PIEDRA),
+            ItemLibre("Baño", 500),  # 500 + 10% = 550
+        ],
+        0,
+        credito=9350 + 9900 + 550,
+        medio=CREDITO,
+    )
+
+    assert venta.medio_de_precios is CREDITO
+    assert venta.pagado_credito == 19800
+    assert [item.precio_unitario for item in venta.items] == [9350, 9900, 550]
+    assert venta.total == 19800
 
 
 def test_miti_miti(ids: dict[str, int]) -> None:

@@ -8,7 +8,7 @@ from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from amorfi.extensiones import Base
-from amorfi.modelos.medio_de_pago import MedioDePago
+from amorfi.modelos.medio_de_pago import MedioDePrecios
 
 if TYPE_CHECKING:
     # Solo para mypy: evita que los dos archivos se importen entre sí al correr.
@@ -53,7 +53,15 @@ class Venta(Base):
         CheckConstraint("total = subtotal - descuento_promos - descuento", name="total_cuadra"),
         CheckConstraint("pagado_efectivo >= 0", name="pagado_efectivo_no_negativo"),
         CheckConstraint("pagado_transferencia >= 0", name="pagado_transferencia_no_negativo"),
-        CheckConstraint("pagado_efectivo + pagado_transferencia = total", name="pagos_cuadran"),
+        CheckConstraint("pagado_credito >= 0", name="pagado_credito_no_negativo"),
+        CheckConstraint(
+            "pagado_efectivo + pagado_transferencia + pagado_credito = total", name="pagos_cuadran"
+        ),
+        # Lo que se paga con crédito va siempre con los precios de crédito.
+        CheckConstraint(
+            "pagado_credito = 0 OR medio_de_precios = 'credito'",
+            name="credito_con_precios_de_credito",
+        ),
         # Anulada en y anulada por van juntos: o están los dos o ninguno.
         CheckConstraint(
             "(anulada_en IS NULL) = (anulada_por_id IS NULL)", name="anulacion_completa"
@@ -73,9 +81,9 @@ class Venta(Base):
     # La caja (la jornada) en la que se hizo: sin caja abierta no se vende.
     caja_id: Mapped[int] = mapped_column(ForeignKey("cajas.id"), index=True)
 
-    # Con qué precios de la carta se cobró (efectivo o transferencia).
-    medio_de_precios: Mapped[MedioDePago] = mapped_column(
-        enum_como_texto(MedioDePago, "medio_de_pago")
+    # Con qué precios de la carta se cobró (efectivo, transferencia o crédito).
+    medio_de_precios: Mapped[MedioDePrecios] = mapped_column(
+        enum_como_texto(MedioDePrecios, "medio_de_precios")
     )
 
     # Las cuentas, en pesos: total = subtotal - descuento de promos - descuento manual.
@@ -85,9 +93,10 @@ class Venta(Base):
     descuento: Mapped[int] = mapped_column(default=0, server_default="0")
     total: Mapped[int]
 
-    # Cómo se pagó. Las dos partes suman el total.
+    # Cómo se pagó. Las tres partes suman el total. Lo del crédito entra a Mercado Pago.
     pagado_efectivo: Mapped[int]
     pagado_transferencia: Mapped[int]
+    pagado_credito: Mapped[int] = mapped_column(default=0, server_default="0")
 
     cliente: Mapped[str | None] = mapped_column(String(100))
     nota: Mapped[str | None] = mapped_column(String(300))

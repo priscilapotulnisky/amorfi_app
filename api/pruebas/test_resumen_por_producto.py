@@ -7,7 +7,7 @@ from ayudantes import CONTRASENA, entrar_como
 from flask.testing import FlaskClient
 
 from amorfi.extensiones import db
-from amorfi.modelos import Categoria, FormaDePizza, MedioDePago, Rol, TipoDeItem
+from amorfi.modelos import Categoria, FormaDePizza, MedioDePrecios, Rol, TipoDeItem
 from amorfi.repositorios.ventas import ItemsVendidos
 from amorfi.servicios.caja import abrir_caja
 from amorfi.servicios.historial import resumen_por_producto, sumar_por_producto
@@ -143,7 +143,7 @@ def ids(bd: None) -> dict[str, int]:
 
 
 def vender(ids: dict[str, int], items: list[ItemPedido], total: int, el: datetime) -> int:
-    venta = registrar_venta(DatosDeVenta(MedioDePago.EFECTIVO, items, total, 0), ids["usuario"])
+    venta = registrar_venta(DatosDeVenta(MedioDePrecios.EFECTIVO, items, total, 0), ids["usuario"])
     venta.creada_en = el
     db.session.commit()
     return venta.id

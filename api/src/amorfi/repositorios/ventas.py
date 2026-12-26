@@ -28,6 +28,7 @@ class TotalesDeVentas:
     cantidad: int
     efectivo: int  # lo cobrado en efectivo
     transferencia: int  # lo cobrado por transferencia
+    credito: int = 0  # lo cobrado con crédito (entra a Mercado Pago)
 
 
 def buscar_por_id(id_venta: int) -> Venta | None:
@@ -51,13 +52,14 @@ def totales_por_caja(ids_de_cajas: set[int]) -> dict[int, TotalesDeVentas]:
             func.count(Venta.id),
             func.sum(Venta.pagado_efectivo),
             func.sum(Venta.pagado_transferencia),
+            func.sum(Venta.pagado_credito),
         )
         .where(Venta.caja_id.in_(ids_de_cajas), Venta.anulada_en.is_(None))
         .group_by(Venta.caja_id)
     )
     return {
-        caja_id: TotalesDeVentas(int(cantidad), int(efectivo), int(transferencia))
-        for caja_id, cantidad, efectivo, transferencia in db.session.execute(consulta)
+        caja_id: TotalesDeVentas(int(cantidad), int(efectivo), int(transferencia), int(credito))
+        for caja_id, cantidad, efectivo, transferencia, credito in db.session.execute(consulta)
     }
 
 

@@ -35,6 +35,7 @@ def detalle(resumen: servicio_caja.ResumenDeCaja) -> dict[str, object]:
         cantidad_de_ventas=resumen.cantidad_de_ventas,
         ventas_efectivo=resumen.ventas_efectivo,
         ventas_transferencia=resumen.ventas_transferencia,
+        ventas_credito=resumen.ventas_credito,
         total_vendido=resumen.total_vendido,
         gastos_efectivo=resumen.gastos_efectivo,
         gastos_transferencia=resumen.gastos_transferencia,

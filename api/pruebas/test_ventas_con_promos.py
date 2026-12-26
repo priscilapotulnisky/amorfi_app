@@ -5,7 +5,7 @@ from ayudantes import CONTRASENA, entrar_como, enviar
 from flask.testing import FlaskClient
 
 from amorfi.datos_iniciales import leer_carta, leer_promos
-from amorfi.modelos import Categoria, FormaDePizza, MedioDePago, Rol, Venta
+from amorfi.modelos import Categoria, FormaDePizza, MedioDePrecios, Rol, Venta
 from amorfi.repositorios import productos, promos, transaccion
 from amorfi.servicios.caja import abrir_caja
 from amorfi.servicios.catalogo_de_promos import cargar_promos
@@ -22,8 +22,9 @@ from amorfi.servicios.ventas import (
     registrar_venta,
 )
 
-EFECTIVO = MedioDePago.EFECTIVO
-TRANSFERENCIA = MedioDePago.TRANSFERENCIA
+EFECTIVO = MedioDePrecios.EFECTIVO
+TRANSFERENCIA = MedioDePrecios.TRANSFERENCIA
+CREDITO = MedioDePrecios.CREDITO
 
 
 @pytest.fixture
@@ -53,12 +54,13 @@ def vender(
     id_usuario: int,
     items: list[ItemPedido],
     total: int,
-    medio: MedioDePago = EFECTIVO,
+    medio: MedioDePrecios = EFECTIVO,
     descuento: int = 0,
 ) -> Venta:
     """Vende pagando el total esperado: si el cálculo diera otro total, el pago fallaría."""
-    efectivo, transferencia = (total, 0) if medio is EFECTIVO else (0, total)
-    datos = DatosDeVenta(medio, items, efectivo, transferencia, descuento)
+    pagos = {EFECTIVO: (total, 0, 0), TRANSFERENCIA: (0, total, 0), CREDITO: (0, 0, total)}
+    efectivo, transferencia, credito = pagos[medio]
+    datos = DatosDeVenta(medio, items, efectivo, transferencia, descuento, pagado_credito=credito)
     return registrar_venta(datos, id_usuario)
 
 
@@ -133,6 +135,24 @@ def test_por_transferencia_se_usa_el_precio_de_transferencia_de_la_promo(
     venta = vender(id_usuario, items, total=23500, medio=TRANSFERENCIA)
 
     assert promos_de(venta) == {"Promo 1": 1}
+
+
+def test_con_credito_la_promo_lleva_el_recargo(id_usuario: int) -> None:
+    items: list[ItemPedido] = [
+        ItemDeProducto(id_de("Muzzarella"), 2, forma=FormaDePizza.PIEDRA),
+        ItemDeProducto(id_de("Especial"), forma=FormaDePizza.PIEDRA),
+    ]
+
+    # Promo 1: $23500 por transferencia + 10% = $25850.
+    venta = vender(id_usuario, items, total=25850, medio=CREDITO)
+
+    assert promos_de(venta) == {"Promo 1": 1}
+
+
+def test_con_credito_no_hay_docena(id_usuario: int) -> None:
+    venta = vender(id_usuario, [empanadas("Carne", 12)], total=12 * 2420, medio=CREDITO)
+
+    assert venta.promos_aplicadas == []
 
 
 def test_el_miti_miti_y_los_items_libres_no_entran_en_promos(id_usuario: int) -> None:

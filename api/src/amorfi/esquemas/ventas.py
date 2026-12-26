@@ -12,7 +12,7 @@ from amorfi.esquemas.comun import (
     Precio,
     TextoSinEspaciosEnLosBordes,
 )
-from amorfi.modelos import FormaDePizza, MedioDePago, TipoDeItem
+from amorfi.modelos import FormaDePizza, MedioDePrecios, TipoDeItem
 
 # --- Lo que entra ---
 
@@ -56,10 +56,11 @@ class DatosDeVentaNueva(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    medio_de_precios: MedioDePago
+    medio_de_precios: MedioDePrecios
     items: list[ItemNuevo] = Field(min_length=1, max_length=100)
     pagado_efectivo: Monto
     pagado_transferencia: Monto
+    pagado_credito: Monto = 0  # solo con medio_de_precios "credito"
     descuento: Monto = 0
     cliente: TextoSinEspaciosEnLosBordes | None = Field(default=None, max_length=100)
     nota: TextoSinEspaciosEnLosBordes | None = Field(default=None, max_length=300)
@@ -70,7 +71,7 @@ class DatosDeCotizacion(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    medio_de_precios: MedioDePago
+    medio_de_precios: MedioDePrecios
     items: list[ItemNuevo] = Field(min_length=1, max_length=100)
     descuento: Monto = 0
 
@@ -108,13 +109,14 @@ class VentaDetalle(BaseModel):
     creada_en: datetime
     usuario_id: int
     caja_id: int
-    medio_de_precios: MedioDePago
+    medio_de_precios: MedioDePrecios
     subtotal: int
     descuento_promos: int
     descuento: int
     total: int
     pagado_efectivo: int
     pagado_transferencia: int
+    pagado_credito: int
     cliente: str | None
     nota: str | None
     anulada: bool
@@ -140,7 +142,7 @@ class ItemCotizado(BaseModel):
 
 
 class CotizacionDetalle(BaseModel):
-    medio_de_precios: MedioDePago
+    medio_de_precios: MedioDePrecios
     subtotal: int
     descuento_promos: int
     descuento: int

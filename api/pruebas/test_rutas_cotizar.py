@@ -83,6 +83,15 @@ def test_por_transferencia_usa_esos_precios_y_no_hay_docena(empleado: FlaskClien
     assert (transferencia["total"], transferencia["promos_aplicadas"]) == (12 * 2200, [])
 
 
+def test_con_credito_cotiza_con_el_recargo(empleado: FlaskClient) -> None:
+    datos = cotizar(
+        empleado, [producto("Muzzarella", 2), producto("Especial")], medio_de_precios="credito"
+    ).get_json()
+
+    # Promo 1 por transferencia ($23500) + 10%.
+    assert (datos["medio_de_precios"], datos["total"]) == ("credito", 25850)
+
+
 def test_miti_miti_e_item_libre(empleado: FlaskClient) -> None:
     items = [
         {

@@ -13,7 +13,7 @@ from amorfi.extensiones import db
 from amorfi.modelos import (
     Categoria,
     FormaDePizza,
-    MedioDePago,
+    MedioDePrecios,
     MovimientoDeStock,
     Rol,
     TipoDeMovimiento,
@@ -70,7 +70,7 @@ def ids(bd: None) -> dict[str, int]:
 
 
 def vender(ids: dict[str, int], items: list[ItemPedido], total: int) -> Venta:
-    return registrar_venta(DatosDeVenta(MedioDePago.EFECTIVO, items, total, 0), ids["usuario"])
+    return registrar_venta(DatosDeVenta(MedioDePrecios.EFECTIVO, items, total, 0), ids["usuario"])
 
 
 def stock_por_nombre() -> dict[str, int]:

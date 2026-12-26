@@ -2,7 +2,8 @@
 y cerrarla.
 
 En cada medio debería haber: inicial + lo cobrado en las ventas vigentes - los gastos
-vigentes. Al cerrar se guarda una foto de esos números, y la caja ya no cambia.
+vigentes. Lo cobrado con crédito entra a Mercado Pago (suma a transferencia).
+Al cerrar se guarda una foto de esos números, y la caja ya no cambia.
 """
 
 from collections.abc import Sequence
@@ -71,10 +72,11 @@ class ResumenDeCaja:
     ventas_transferencia: int
     gastos_efectivo: int
     gastos_transferencia: int
+    ventas_credito: int = 0  # lo cobrado con crédito: entra a Mercado Pago
 
     @property
     def total_vendido(self) -> int:
-        return self.ventas_efectivo + self.ventas_transferencia
+        return self.ventas_efectivo + self.ventas_transferencia + self.ventas_credito
 
     @property
     def efectivo_esperado(self) -> int:
@@ -83,7 +85,10 @@ class ResumenDeCaja:
     @property
     def transferencia_esperada(self) -> int:
         return (
-            self.caja.transferencia_inicial + self.ventas_transferencia - self.gastos_transferencia
+            self.caja.transferencia_inicial
+            + self.ventas_transferencia
+            + self.ventas_credito
+            - self.gastos_transferencia
         )
 
 
@@ -105,6 +110,7 @@ def resumir_varias(lista: Sequence[Caja]) -> list[ResumenDeCaja]:
                 cantidad_de_ventas=vendido_en_la_caja.cantidad,
                 ventas_efectivo=vendido_en_la_caja.efectivo,
                 ventas_transferencia=vendido_en_la_caja.transferencia,
+                ventas_credito=vendido_en_la_caja.credito,
                 gastos_efectivo=gastado_en_la_caja.get(MedioDePago.EFECTIVO, 0),
                 gastos_transferencia=gastado_en_la_caja.get(MedioDePago.TRANSFERENCIA, 0),
             )

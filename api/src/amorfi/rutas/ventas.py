@@ -92,6 +92,7 @@ def registrar_venta() -> tuple[Response, int]:
         items=[a_item_pedido(item) for item in datos.items],
         pagado_efectivo=datos.pagado_efectivo,
         pagado_transferencia=datos.pagado_transferencia,
+        pagado_credito=datos.pagado_credito,
         descuento=datos.descuento,
         cliente=datos.cliente,
         nota=datos.nota,

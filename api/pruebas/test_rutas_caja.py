@@ -91,11 +91,55 @@ def test_la_caja_de_la_jornada(empleado: FlaskClient, muzza: int) -> None:
 
     assert datos["cantidad_de_ventas"] == 1
     assert (datos["ventas_efectivo"], datos["ventas_transferencia"]) == (4000, 4500)
+    assert datos["ventas_credito"] == 0
     assert datos["total_vendido"] == 8500
     assert (datos["gastos_efectivo"], datos["gastos_transferencia"]) == (3000, 20000)
     assert datos["efectivo_esperado"] == 50000 + 4000 - 3000
     assert datos["transferencia_esperada"] == 120000 + 4500 - 20000
     assert [g["descripcion"] for g in datos["gastos"]] == ["Hielo", "Proveedor"]
+
+
+def vender_muzza_con_credito(
+    cliente: FlaskClient, muzza: int, efectivo: int, credito: int, medio: str = "credito"
+) -> TestResponse:
+    """Una muzzarella con precios de crédito ($8500 + 10% = $9350), parte con crédito."""
+    return enviar(
+        cliente,
+        "POST",
+        "/api/ventas",
+        {
+            "medio_de_precios": medio,
+            "items": [{"tipo": "producto", "producto_id": muzza, "forma": "piedra"}],
+            "pagado_efectivo": efectivo,
+            "pagado_transferencia": 0,
+            "pagado_credito": credito,
+        },
+    )
+
+
+def test_lo_cobrado_con_credito_entra_a_mercado_pago(empleado: FlaskClient, muzza: int) -> None:
+    abrir(empleado)
+    venta = vender_muzza_con_credito(empleado, muzza, efectivo=4000, credito=5350)
+    assert venta.status_code == 201
+    assert venta.get_json()["pagado_credito"] == 5350
+
+    datos = empleado.get("/api/caja").get_json()
+
+    assert (datos["ventas_efectivo"], datos["ventas_credito"]) == (4000, 5350)
+    assert datos["total_vendido"] == 9350
+    assert datos["efectivo_esperado"] == 50000 + 4000
+    assert datos["transferencia_esperada"] == 120000 + 5350
+
+
+def test_credito_sin_precios_de_credito_da_400(empleado: FlaskClient, muzza: int) -> None:
+    abrir(empleado)
+
+    respuesta = vender_muzza_con_credito(
+        empleado, muzza, efectivo=4000, credito=4500, medio="transferencia"
+    )
+
+    assert respuesta.status_code == 400
+    assert respuesta.get_json()["error"]["codigo"] == "pago_con_credito_invalido"
 
 
 def test_la_venta_dice_su_caja(empleado: FlaskClient, muzza: int) -> None:
