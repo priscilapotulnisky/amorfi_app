@@ -4,7 +4,7 @@ Cada modelo hereda de `Base` (ver extensiones.py). Cuando se agrega o cambia
 un modelo, se genera una migración con "flask db migrate".
 """
 
-from amorfi.modelos.caja import Caja, Gasto
+from amorfi.modelos.caja import Caja, Gasto, Ingreso
 from amorfi.modelos.medio_de_pago import MedioDePago, MedioDePrecios
 from amorfi.modelos.movimiento_de_stock import MovimientoDeStock, TipoDeMovimiento
 from amorfi.modelos.pedido import ItemDePedido, Pedido
@@ -20,6 +20,7 @@ __all__ = [
     "ComponenteDePromo",
     "FormaDePizza",
     "Gasto",
+    "Ingreso",
     "ItemDePedido",
     "ItemDeVenta",
     "MedioDePago",

@@ -1,7 +1,7 @@
-"""Las tablas de la caja: cada jornada (de la apertura al cierre) y sus gastos.
+"""Las tablas de la caja: cada jornada (de la apertura al cierre), sus gastos y sus ingresos.
 
 Lo que debería haber en cada medio se calcula así:
-    inicial + lo cobrado en las ventas vigentes - los gastos vigentes.
+    inicial + lo cobrado en las ventas vigentes + los ingresos vigentes - los gastos vigentes.
 Al cerrar se guarda una foto de esos números: el cierre ya no cambia.
 """
 
@@ -57,6 +57,7 @@ class Caja(Base):
     transferencia_esperada: Mapped[int | None]
 
     gastos: Mapped[list["Gasto"]] = relationship(order_by="Gasto.id")
+    ingresos: Mapped[list["Ingreso"]] = relationship(order_by="Ingreso.id")
 
     @property
     def abierta(self) -> bool:
@@ -97,3 +98,38 @@ class Gasto(Base):
 
     def __repr__(self) -> str:
         return f"<Gasto {self.id} ${self.monto} {self.medio}>"
+
+
+class Ingreso(Base):
+    """Plata que entra a la caja sin ser una venta (ej.: alguien trae cambio).
+
+    Es como un gasto pero al revés: suma en lo que debería haber. No se borra: se anula.
+    """
+
+    __tablename__ = "ingresos"
+    __table_args__ = (
+        CheckConstraint("monto > 0", name="monto_positivo"),
+        CheckConstraint(
+            "(anulado_en IS NULL) = (anulado_por_id IS NULL)", name="anulacion_completa"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    caja_id: Mapped[int] = mapped_column(ForeignKey("cajas.id"), index=True)
+    creado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
+
+    descripcion: Mapped[str] = mapped_column(String(200))
+    monto: Mapped[int]
+    medio: Mapped[MedioDePago] = mapped_column(enum_como_texto(MedioDePago, "medio_de_pago"))
+
+    # Vacíos mientras el ingreso esté vigente.
+    anulado_en: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    anulado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+
+    @property
+    def anulado(self) -> bool:
+        return self.anulado_en is not None
+
+    def __repr__(self) -> str:
+        return f"<Ingreso {self.id} ${self.monto} {self.medio}>"

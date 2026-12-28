@@ -38,6 +38,6 @@ def listar(salteo: int, limite: int) -> tuple[list[Caja], int]:
         .order_by(Caja.abierta_en.desc(), Caja.id.desc())
         .offset(salteo)
         .limit(limite)
-        .options(selectinload(Caja.gastos))
+        .options(selectinload(Caja.gastos), selectinload(Caja.ingresos))
     )
     return list(db.session.scalars(consulta)), total
