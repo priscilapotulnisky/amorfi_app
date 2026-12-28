@@ -33,7 +33,10 @@ def aplicar_seguridad(app: Flask) -> None:
     @app.after_request
     def agregar_cabeceras(respuesta: Response) -> Response:
         # Se ejecuta justo antes de enviar cada respuesta (también las de error).
-        respuesta.headers.update(CABECERAS_DE_SEGURIDAD)
+        # Si una respuesta ya trae una de estas cabeceras, se respeta la suya: el front
+        # (front.py) tiene su propia política de contenido y deja guardar sus archivos.
+        for nombre, valor in CABECERAS_DE_SEGURIDAD.items():
+            respuesta.headers.setdefault(nombre, valor)
         if es_produccion:
             respuesta.headers.update(CABECERA_HTTPS)
         return respuesta

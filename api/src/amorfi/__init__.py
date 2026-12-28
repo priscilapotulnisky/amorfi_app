@@ -3,12 +3,14 @@
 import os
 
 from flask import Flask
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from amorfi.autenticacion import configurar_autenticacion
 from amorfi.comandos import registrar_comandos
 from amorfi.configuracion import obtener_configuracion
 from amorfi.errores import registrar_manejadores_de_errores
 from amorfi.extensiones import iniciar_extensiones
+from amorfi.front import CARPETA_DEL_FRONT, servir_front
 from amorfi.rutas.caja import caja
 from amorfi.rutas.pedidos import pedidos
 from amorfi.rutas.productos import productos
@@ -37,6 +39,12 @@ def crear_app(entorno: str | None = None) -> Flask:
     app = Flask(__name__)
     app.config.from_object(obtener_configuracion(entorno_elegido))
 
+    if entorno_elegido == "produccion":
+        # En la nube, los pedidos llegan a través de un intermediario (el "proxy" de Render).
+        # ProxyFix toma de sus cabeceras la dirección real de quien pide (sin esto, el
+        # límite de intentos del login vería a todos como uno solo) y que la conexión es HTTPS.
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)  # type: ignore[method-assign]
+
     # Base de datos.
     iniciar_extensiones(app)
 
@@ -61,5 +69,9 @@ def crear_app(entorno: str | None = None) -> Flask:
     app.register_blueprint(caja, url_prefix="/api")
     app.register_blueprint(resumen, url_prefix="/api")
     app.register_blueprint(pedidos, url_prefix="/api")
+
+    # Todo lo que no es /api es el front (va al final: es la ruta que atrapa el resto).
+    if app.config["SERVIR_FRONT"]:
+        servir_front(app, CARPETA_DEL_FRONT)
 
     return app
