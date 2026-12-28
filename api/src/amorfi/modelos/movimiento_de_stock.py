@@ -20,6 +20,8 @@ class TipoDeMovimiento(StrEnum):
     ANULACION = "anulacion"  # suma: devuelve lo que restó una venta anulada
     PEDIDO = "pedido"  # resta: lo que se reserva para un pedido por cobrar
     LIBERACION = "liberacion"  # suma: devuelve lo reservado (al editar, cancelar o cobrar)
+    SALIDA = "salida"  # resta: lo que sale sin venderse (un regalo, consumo del personal)
+    DEVOLUCION = "devolucion"  # suma: devuelve lo que restó una salida anulada
 
 
 class MovimientoDeStock(Base):
@@ -28,16 +30,23 @@ class MovimientoDeStock(Base):
     __tablename__ = "movimientos_de_stock"
     __table_args__ = (
         CheckConstraint("cantidad <> 0", name="cantidad_no_cero"),
-        # La venta y el pedido restan; la producción, la anulación y la liberación suman.
-        CheckConstraint("(tipo IN ('venta', 'pedido')) = (cantidad < 0)", name="signo_segun_tipo"),
+        # La venta, el pedido y la salida restan; la producción, la anulación, la liberación
+        # y la devolución suman.
+        CheckConstraint(
+            "(tipo IN ('venta', 'pedido', 'salida')) = (cantidad < 0)", name="signo_segun_tipo"
+        ),
         # La venta y la anulación dicen de qué venta son; el pedido y la liberación, de qué
-        # pedido; la producción, de ninguno.
+        # pedido; la salida y la devolución, de qué salida; la producción, de ninguno.
         CheckConstraint(
             "(tipo IN ('venta', 'anulacion')) = (venta_id IS NOT NULL)", name="venta_segun_tipo"
         ),
         CheckConstraint(
             "(tipo IN ('pedido', 'liberacion')) = (pedido_id IS NOT NULL)",
             name="pedido_segun_tipo",
+        ),
+        CheckConstraint(
+            "(tipo IN ('salida', 'devolucion')) = (salida_id IS NOT NULL)",
+            name="salida_segun_tipo",
         ),
     )
 
@@ -55,8 +64,10 @@ class MovimientoDeStock(Base):
     venta_id: Mapped[int | None] = mapped_column(ForeignKey("ventas.id"), index=True)
     # De qué pedido por cobrar es la reserva (o su liberación).
     pedido_id: Mapped[int | None] = mapped_column(ForeignKey("pedidos.id"), index=True)
+    # De qué salida de stock es (o a qué salida anulada corresponde la devolución).
+    salida_id: Mapped[int | None] = mapped_column(ForeignKey("salidas_de_stock.id"), index=True)
 
-    # Quién lo hizo: quien cargó la producción, vendió o anuló.
+    # Quién lo hizo: quien cargó la producción o la salida, vendió o anuló.
     usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
 
     def __repr__(self) -> str:
