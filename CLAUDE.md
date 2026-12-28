@@ -113,7 +113,8 @@ rutas → servicios → repositorios → modelos
   quedan pendientes, pero se puede cerrar igual. Cualquier usuario los maneja.
 - Comanda para la cocina: se imprime sin precios (impresora de tickets, rollo de 80 mm),
   agrupada por categoría (pizzas, empanadas, fatay, postres, otros), con un botón desde
-  Vender (al guardar o cobrar), Por cobrar y el detalle de la venta.
+  Vender (al guardar o cobrar), Por cobrar y el detalle de la venta. El resumen de la caja
+  (abierta o cerrada, también desde el historial) se imprime en la misma impresora.
 - Stock como movimientos (producción suma, venta resta, anulación devuelve); nunca se edita
   un número a mano. Solo llevan stock empanadas (comunes y especiales), fatay y postres:
   pizzas, "otro" e ítems libres no. Sin stock se puede vender igual (se arma en el momento):
