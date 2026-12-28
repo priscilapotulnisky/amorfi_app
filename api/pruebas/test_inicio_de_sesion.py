@@ -139,3 +139,35 @@ def test_bloqueado_no_entra_ni_con_la_contrasena_correcta(cliente: FlaskClient) 
 def test_entrar_bien_no_gasta_intentos(cliente: FlaskClient) -> None:
     for _ in range(10):
         assert iniciar_sesion(cliente, "ana", CONTRASENA).status_code == 200
+
+
+# --- Registro de intentos fallidos ---
+
+
+def test_un_login_fallido_queda_en_los_logs_sin_la_contrasena(
+    cliente: FlaskClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level("WARNING")
+
+    cliente.post(
+        "/api/sesion",
+        json={"nombre_usuario": "ana", "contrasena": "contraseña equivocada"},
+        headers={"X-Forwarded-For": "200.1.2.3, 104.22.17.40", "CF-Connecting-IP": "200.1.2.3"},
+    )
+
+    mensajes = [registro.getMessage() for registro in caplog.records]
+    assert len(mensajes) == 1
+    assert "Login fallido para 'ana'" in mensajes[0]
+    assert "X-Forwarded-For: '200.1.2.3, 104.22.17.40'" in mensajes[0]
+    assert "CF-Connecting-IP: '200.1.2.3'" in mensajes[0]
+    assert "contraseña equivocada" not in mensajes[0]
+
+
+def test_entrar_bien_no_deja_nada_en_los_logs(
+    cliente: FlaskClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level("WARNING")
+
+    iniciar_sesion(cliente, "ana", CONTRASENA)
+
+    assert caplog.records == []

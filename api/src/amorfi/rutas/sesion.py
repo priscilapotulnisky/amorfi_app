@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from flask import Blueprint, Response, jsonify
+from flask import Blueprint, Response, current_app, jsonify, request
 from flask_jwt_extended import (
     create_access_token,
     create_refresh_token,
@@ -33,6 +33,28 @@ def respuesta_con_usuario(usuario: Usuario) -> Response:
     return jsonify(UsuarioEnSesion.model_validate(usuario).model_dump(mode="json"))
 
 
+def direcciones_recibidas() -> str:
+    """La lista de direcciones (X-Forwarded-For) tal como llegó, antes de que ProxyFix la
+    procese. Sirve para revisar qué intermediarios hay delante de la app."""
+    original = request.environ.get("werkzeug.proxy_fix.orig", {})
+    return original.get("HTTP_X_FORWARDED_FOR") or request.headers.get("X-Forwarded-For", "-")
+
+
+def registrar_login_fallido(nombre_usuario: str) -> None:
+    """Deja en los logs cada intento fallido: qué usuario y desde qué dirección.
+
+    Es un registro de seguridad (para ver si alguien prueba contraseñas). Nunca se anota
+    la contraseña. Se usa %r para que un texto con saltos de línea no arme líneas falsas.
+    """
+    current_app.logger.warning(
+        "Login fallido para %r desde %r (X-Forwarded-For: %r; CF-Connecting-IP: %r)",
+        nombre_usuario,
+        request.remote_addr,
+        direcciones_recibidas(),
+        request.headers.get("CF-Connecting-IP", "-"),
+    )
+
+
 def fallo_el_login(respuesta: Response) -> bool:
     """Solo cuentan los intentos fallidos: entrar bien no gasta intentos."""
     return respuesta.status_code == 401
@@ -46,6 +68,7 @@ def iniciar_sesion() -> Response | tuple[Response, int]:
 
     usuario = servicio_sesion.autenticar(datos.nombre_usuario, datos.contrasena)
     if usuario is None:
+        registrar_login_fallido(datos.nombre_usuario)
         # Siempre el mismo mensaje, falle lo que falle.
         return respuesta_de_error(
             "credenciales_invalidas", "Usuario o contraseña incorrectos.", 401
