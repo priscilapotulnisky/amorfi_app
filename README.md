@@ -172,7 +172,7 @@ Remove-Item Env:DATABASE_URL
 
 ## Estado
 
-La API está terminada y el front tiene todas sus pantallas: inicio, vender (con pedidos por
-cobrar), stock, caja (con gastos, ingresos y el ticket del cierre), historial, resumen, carta y
-usuarios. Lista para publicar con la guía de arriba. El detalle de las etapas está en
-[CLAUDE.md](CLAUDE.md).
+Publicada y en uso diario en la pizzería. Tiene todas sus pantallas: inicio, vender (con
+pedidos por cobrar), stock (con producción y salidas), caja (con gastos, ingresos y el ticket
+del cierre), historial, resumen, carta y usuarios. La guía de arriba sirve para volver a
+publicarla desde cero si hiciera falta. El detalle de las etapas está en [CLAUDE.md](CLAUDE.md).
