@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * Los números de una caja, en cada medio: con cuánto arrancó, cuánto se vendió, cuánto
- * se gastó y cuánto debería haber. Sirve para la caja abierta y para las ya cerradas.
+ * entró sin ser venta (ingresos, solo si hubo), cuánto se gastó y cuánto debería haber.
+ * Sirve para la caja abierta y para las ya cerradas.
  * Lo cobrado con crédito entra a Mercado Pago: va sumado ahí, y abajo se aclara cuánto fue.
  */
 import { computed } from 'vue'
@@ -11,25 +12,45 @@ import { formatearPrecio } from '@/utilidades/formato'
 
 const props = defineProps<{ caja: Caja }>()
 
-const filas = computed(() => [
-  {
-    nombre: 'Inicial',
-    efectivo: props.caja.efectivo_inicial,
-    transferencia: props.caja.transferencia_inicial,
-  },
-  {
-    nombre: 'Ventas',
-    efectivo: props.caja.ventas_efectivo,
-    transferencia: props.caja.ventas_transferencia + props.caja.ventas_credito,
-    signo: '+',
-  },
-  {
+interface Fila {
+  nombre: string
+  efectivo: number
+  transferencia: number
+  signo?: '+' | '−'
+}
+
+const filas = computed(() => {
+  const { caja } = props
+  const lista: Fila[] = [
+    {
+      nombre: 'Inicial',
+      efectivo: caja.efectivo_inicial,
+      transferencia: caja.transferencia_inicial,
+    },
+    {
+      nombre: 'Ventas',
+      efectivo: caja.ventas_efectivo,
+      transferencia: caja.ventas_transferencia + caja.ventas_credito,
+      signo: '+',
+    },
+  ]
+  // Los ingresos (plata que entra sin ser venta) aparecen solo si hubo alguno.
+  if (caja.ingresos_efectivo || caja.ingresos_transferencia) {
+    lista.push({
+      nombre: 'Ingresos',
+      efectivo: caja.ingresos_efectivo,
+      transferencia: caja.ingresos_transferencia,
+      signo: '+',
+    })
+  }
+  lista.push({
     nombre: 'Gastos',
-    efectivo: props.caja.gastos_efectivo,
-    transferencia: props.caja.gastos_transferencia,
+    efectivo: caja.gastos_efectivo,
+    transferencia: caja.gastos_transferencia,
     signo: '−',
-  },
-])
+  })
+  return lista
+})
 </script>
 
 <template>

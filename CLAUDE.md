@@ -118,11 +118,13 @@ rutas → servicios → repositorios → modelos
   La producción la carga cualquier usuario.
 - Los productos no se borran: se desactivan (para no romper el historial).
 - Caja: se abre al empezar la jornada con el efectivo y el saldo de Mercado Pago iniciales.
-  Sin caja abierta no se cobra (sí se guardan pedidos por cobrar); nunca hay dos abiertas. Durante el día se cargan gastos
-  (descripción, monto, efectivo o transferencia); se anulan como las ventas, no se borran.
-  Debería haber, en cada medio: inicial + ventas vigentes - gastos vigentes. Al cerrar se
-  guarda una foto de esos números. Abrir, cargar gastos y cerrar: cualquier usuario.
-  Las ventas y los gastos de una caja cerrada ya no se anulan.
+  Sin caja abierta no se cobra (sí se guardan pedidos por cobrar); nunca hay dos abiertas.
+  Durante el día se cargan gastos e ingresos (plata que entra sin ser venta, ej.: alguien trae
+  cambio), con descripción, monto y medio (efectivo o transferencia); se anulan como las
+  ventas, no se borran. Los ingresos no suman a lo vendido.
+  Debería haber, en cada medio: inicial + ventas vigentes + ingresos vigentes - gastos vigentes.
+  Al cerrar se guarda una foto de esos números. Abrir, cargar gastos e ingresos y cerrar:
+  cualquier usuario. Las ventas, los gastos y los ingresos de una caja cerrada ya no se anulan.
 
 ## Etapas
 

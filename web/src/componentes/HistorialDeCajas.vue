@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Las cajas (la abierta y las cerradas), de la más nueva a la más vieja, de a páginas.
- * Al tocar una se ven sus números y sus gastos, y desde ahí sus ventas.
+ * Al tocar una se ven sus números, sus gastos y sus ingresos, y desde ahí sus ventas.
  */
 import { onMounted, ref } from 'vue'
 
@@ -114,6 +114,10 @@ onMounted(cargar)
         <ResumenDeCaja :caja="elegida" />
         <h3 class="detalle__subtitulo">Gastos</h3>
         <ListaDeGastos :gastos="elegida.gastos" />
+        <template v-if="elegida.ingresos.length">
+          <h3 class="detalle__subtitulo">Ingresos</h3>
+          <ListaDeGastos :gastos="elegida.ingresos" tipo="ingreso" />
+        </template>
         <div class="detalle__acciones">
           <BaseBoton variante="secundario" @click="elegida = null">Cerrar</BaseBoton>
           <BaseBoton @click="verVentas(elegida)">Ver sus ventas</BaseBoton>

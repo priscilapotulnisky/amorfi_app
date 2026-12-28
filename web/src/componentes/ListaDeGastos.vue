@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
- * Los gastos de una caja, del más nuevo al más viejo, con su hora, medio y monto.
+ * Los gastos de una caja (o sus ingresos, con tipo="ingreso"), del más nuevo al más viejo,
+ * con su hora, medio y monto.
  * Los anulados quedan a la vista, tachados. Con "anulables", cada vigente tiene su
  * botón "Anular" (avisa con el evento; la confirmación la pide quien la usa).
  */
@@ -9,9 +10,10 @@ import { computed } from 'vue'
 import type { Gasto } from '@/servicios/caja'
 import { formatearHora, formatearPrecio } from '@/utilidades/formato'
 
-const props = withDefaults(defineProps<{ gastos: Gasto[]; anulables?: boolean }>(), {
-  anulables: false,
-})
+const props = withDefaults(
+  defineProps<{ gastos: Gasto[]; anulables?: boolean; tipo?: 'gasto' | 'ingreso' }>(),
+  { anulables: false, tipo: 'gasto' },
+)
 const emit = defineEmits<{ anular: [gasto: Gasto] }>()
 
 const ordenados = computed(() => [...props.gastos].reverse())
@@ -20,7 +22,9 @@ const TEXTO_DEL_MEDIO = { efectivo: 'Efectivo', transferencia: 'Mercado Pago' } 
 </script>
 
 <template>
-  <p v-if="!gastos.length" class="sin-gastos">No hay gastos.</p>
+  <p v-if="!gastos.length" class="sin-gastos">
+    {{ tipo === 'gasto' ? 'No hay gastos.' : 'No hay ingresos.' }}
+  </p>
   <ul v-else class="gastos">
     <li
       v-for="gasto in ordenados"
@@ -40,7 +44,7 @@ const TEXTO_DEL_MEDIO = { efectivo: 'Efectivo', transferencia: 'Mercado Pago' } 
         v-if="anulables && !gasto.anulado"
         type="button"
         class="gasto__anular"
-        :aria-label="`Anular gasto ${gasto.descripcion}`"
+        :aria-label="`Anular ${tipo} ${gasto.descripcion}`"
         @click="emit('anular', gasto)"
       >
         Anular

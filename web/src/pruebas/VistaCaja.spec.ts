@@ -22,6 +22,9 @@ const CAJA_ABIERTA = {
   total_vendido: 50000,
   gastos_efectivo: 4000,
   gastos_transferencia: 0,
+  ingresos_efectivo: 0,
+  ingresos_transferencia: 0,
+  ingresos: [],
   efectivo_esperado: 36000,
   transferencia_esperada: 25000,
   gastos: [],
@@ -239,6 +242,120 @@ describe('VistaCaja: gastos', () => {
     await flushPromises()
 
     expect(vista.get('dialog').text()).toContain('La caja ya se cerró.')
+  })
+})
+
+describe('VistaCaja: ingresos', () => {
+  const CAMBIO = {
+    id: 8,
+    caja_id: 1,
+    creado_en: '2026-12-26T17:00:00Z', // 14:00 en Argentina
+    usuario_id: 1,
+    descripcion: 'Cambio que trajo Juan',
+    monto: 5000,
+    medio: 'efectivo',
+    anulado: false,
+    anulado_en: null,
+    anulado_por_id: null,
+  }
+  const CON_CAMBIO = {
+    ...CAJA_ABIERTA,
+    ingresos: [CAMBIO],
+    ingresos_efectivo: 5000,
+    efectivo_esperado: CAJA_ABIERTA.efectivo_esperado + 5000,
+  }
+
+  type Vista = Awaited<ReturnType<typeof montar>>
+
+  function boton(vista: Vista, texto: string) {
+    return vista.findAll('button').find((b) => b.text() === texto)!
+  }
+
+  it('sin ingresos, lo dice y el resumen no muestra la fila', async () => {
+    simularFetch(respuesta(200, CAJA_ABIERTA))
+    const vista = await montar()
+
+    expect(vista.text()).toContain('No hay ingresos.')
+    expect(vista.get('tbody').text()).not.toContain('Ingresos')
+  })
+
+  it('lista los ingresos y el resumen los suma en su fila', async () => {
+    simularFetch(respuesta(200, CON_CAMBIO))
+    const vista = await montar()
+
+    const ingreso = vista.get('[aria-labelledby=titulo-ingresos] .gasto')
+    expect(ingreso.text()).toContain('14:00')
+    expect(ingreso.text()).toContain('Cambio que trajo Juan')
+    expect(ingreso.text()).toContain(formatearPrecio(5000))
+    const fila = vista.findAll('tbody tr').find((f) => f.text().startsWith('Ingresos'))!
+    expect(fila.text()).toContain(`+ ${formatearPrecio(5000)}`)
+  })
+
+  it('cargar un ingreso lo manda a la API y actualiza los números', async () => {
+    const fetch = simularFetch(
+      respuesta(200, CAJA_ABIERTA),
+      respuesta(201, CAMBIO),
+      respuesta(200, CON_CAMBIO),
+    )
+    const vista = await montar()
+
+    await boton(vista, 'Cargar ingreso').trigger('click')
+    const ventana = vista.get('dialog')
+    expect(ventana.text()).toContain('Cargar ingreso')
+    const [descripcion, monto] = ventana.findAll('input:not([type=radio])')
+    await descripcion!.setValue('Cambio que trajo Juan')
+    await monto!.setValue('5.000')
+    await ventana.get('form').trigger('submit')
+    await flushPromises()
+
+    const pedido = llamada(fetch, 1)
+    expect([pedido.metodo, pedido.direccion]).toEqual(['POST', '/api/ingresos'])
+    expect(pedido.cuerpo).toEqual({
+      descripcion: 'Cambio que trajo Juan',
+      monto: 5000,
+      medio: 'efectivo',
+    })
+    expect(vista.find('dialog').exists()).toBe(false)
+    expect(vista.get('tfoot').text()).toContain(formatearPrecio(CON_CAMBIO.efectivo_esperado))
+  })
+
+  it('sin descripción no se manda, y lo pide con su texto', async () => {
+    const fetch = simularFetch(respuesta(200, CAJA_ABIERTA))
+    const vista = await montar()
+
+    await boton(vista, 'Cargar ingreso').trigger('click')
+    await vista.get('dialog form').trigger('submit')
+
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(vista.text()).toContain('Escribí de dónde viene la plata.')
+  })
+
+  it('anular un ingreso pide confirmación y usa su ruta', async () => {
+    const anulado = {
+      ...CAMBIO,
+      anulado: true,
+      anulado_en: '2026-12-26T18:00:00Z',
+      anulado_por_id: 1,
+    }
+    const fetch = simularFetch(
+      respuesta(200, CON_CAMBIO),
+      respuesta(200, anulado),
+      respuesta(200, { ...CAJA_ABIERTA, ingresos: [anulado] }),
+    )
+    const vista = await montar()
+
+    await vista.get('[aria-label="Anular ingreso Cambio que trajo Juan"]').trigger('click')
+    const ventana = vista.get('dialog')
+    expect(ventana.text()).toContain('¿Anular Cambio que trajo Juan')
+    await ventana
+      .findAll('button')
+      .find((b) => b.text() === 'Anular ingreso')!
+      .trigger('click')
+    await flushPromises()
+
+    const pedido = llamada(fetch, 1)
+    expect([pedido.metodo, pedido.direccion]).toEqual(['POST', '/api/ingresos/8/anular'])
+    expect(vista.get('[aria-labelledby=titulo-ingresos] .gasto').text()).toContain('Anulado')
   })
 })
 
