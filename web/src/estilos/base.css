@@ -112,3 +112,32 @@ textarea {
     animation: none !important;
   }
 }
+
+/*
+  Impresión de comandas (impresora de tickets de 80 mm). La zona de impresión está
+  directo en <body> y no se ve en pantalla; al imprimir se oculta todo lo demás (la app
+  y las ventanas abiertas) y queda solo la comanda, sin márgenes. El largo lo pone la
+  impresora: corta donde termina.
+*/
+.zona-de-impresion {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 0;
+  }
+
+  body {
+    min-height: 0;
+    background: white;
+  }
+
+  body > :not(.zona-de-impresion) {
+    display: none !important;
+  }
+
+  .zona-de-impresion {
+    display: block;
+  }
+}

@@ -5,7 +5,7 @@ import type { ItemDePedido, Pedido } from '@/servicios/pedidos'
 import { resumirLineas } from './historial'
 
 /** El nombre de un ítem guardado (los productos se buscan en la carta, por su número). */
-function nombreDelItem(item: ItemDePedido, nombres: Map<number, string>): string {
+export function nombreDelItem(item: ItemDePedido, nombres: Map<number, string>): string {
   if (item.tipo === 'libre') return item.nombre ?? 'Ítem libre'
   const nombre = (id: number | null) => (id === null ? undefined : nombres.get(id)) ?? '¿?'
   if (item.tipo === 'miti_miti')

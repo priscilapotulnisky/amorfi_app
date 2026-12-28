@@ -2,16 +2,21 @@
 /*
   El armazón de las pantallas con sesión: encabezado arriba y menú.
   En el celular el menú va abajo (a mano del pulgar); en la compu, al costado.
+  También tiene la zona de impresión: la comanda que se manda a imprimir (solo se ve al
+  imprimir; va directo en <body> para poder ocultar todo lo demás).
 */
 import { computed, ref } from 'vue'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 
 import BaseIcono from '@/componentes/BaseIcono.vue'
+import ComandaImpresa from '@/componentes/ComandaImpresa.vue'
 import LogoAmorfi from '@/componentes/LogoAmorfi.vue'
 import { opcionesPara } from '@/componentes/menu'
+import { useImpresion } from '@/almacenes/impresion'
 import { useSesion } from '@/almacenes/sesion'
 
 const sesion = useSesion()
+const impresion = useImpresion()
 const router = useRouter()
 const saliendo = ref(false)
 
@@ -31,6 +36,11 @@ async function salir() {
 </script>
 
 <template>
+  <Teleport to="body">
+    <div class="zona-de-impresion">
+      <ComandaImpresa v-if="impresion.comanda" :comanda="impresion.comanda" />
+    </div>
+  </Teleport>
   <div class="plantilla">
     <header class="encabezado">
       <RouterLink :to="{ name: 'inicio' }" class="encabezado__logo" aria-label="Ir al inicio">

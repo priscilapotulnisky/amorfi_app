@@ -15,6 +15,7 @@ import BaseBoton from '@/componentes/BaseBoton.vue'
 import ElegirProductos from '@/componentes/ElegirProductos.vue'
 import PedidoActual from '@/componentes/PedidoActual.vue'
 import PedidosPorCobrar from '@/componentes/PedidosPorCobrar.vue'
+import { useImpresion } from '@/almacenes/impresion'
 import { usePedido } from '@/almacenes/pedido'
 import { ErrorDeApi } from '@/servicios/api'
 import { consultarCajaAbierta, type Caja } from '@/servicios/caja'
@@ -22,6 +23,7 @@ import { listarProductos, listarPromos, type Producto, type Promo } from '@/serv
 import { consultarStock, type StockDeProducto } from '@/servicios/stock'
 import { listarPedidosPendientes, type Pedido } from '@/servicios/pedidos'
 import type { Venta } from '@/servicios/ventas'
+import { comandaDePedido, comandaDeVenta } from '@/utilidades/comanda'
 import { formatearHora, formatearPrecio } from '@/utilidades/formato'
 
 const caja = ref<Caja | null>(null)
@@ -41,6 +43,7 @@ const ultimoPedido = ref<Pedido | null>(null)
 const itemsAfuera = ref(0)
 
 const pedido = usePedido()
+const impresion = useImpresion()
 // La venta que se está corrigiendo (ya anulada), para recordarlo hasta cobrarla de nuevo.
 const corrigiendo = ref<Venta | null>(null)
 
@@ -159,11 +162,25 @@ onMounted(cargar)
         <template v-if="ultimoVuelto">
           · Vuelto: <strong>{{ formatearPrecio(ultimoVuelto) }}</strong>
         </template>
+        <button
+          type="button"
+          class="vender__imprimir"
+          @click="impresion.imprimirComanda(comandaDeVenta(ultimaVenta, productos))"
+        >
+          Imprimir comanda
+        </button>
       </BaseAviso>
       <BaseAviso v-if="ultimoPedido" tipo="exito">
         Pedido #{{ ultimoPedido.id }} guardado sin cobrar{{
           ultimoPedido.cliente ? ` · ${ultimoPedido.cliente}` : ''
         }}
+        <button
+          type="button"
+          class="vender__imprimir"
+          @click="impresion.imprimirComanda(comandaDePedido(ultimoPedido, productos))"
+        >
+          Imprimir comanda
+        </button>
       </BaseAviso>
       <BaseAviso v-if="corrigiendo" tipo="info">
         Corrigiendo la venta de las {{ formatearHora(corrigiendo.creada_en) }} ({{
@@ -204,6 +221,17 @@ onMounted(cargar)
 
 .vender__titulo {
   font-size: var(--tamano-titulo);
+}
+
+.vender__imprimir {
+  margin-left: var(--espacio-2);
+  padding: var(--espacio-1) var(--espacio-3);
+  border: 2px solid currentcolor;
+  border-radius: var(--redondeo);
+  background: none;
+  color: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .vender__estado {

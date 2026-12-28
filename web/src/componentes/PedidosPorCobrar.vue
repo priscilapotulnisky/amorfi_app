@@ -9,10 +9,12 @@ import { ref } from 'vue'
 
 import BaseBoton from '@/componentes/BaseBoton.vue'
 import VentanaDeConfirmacion from '@/componentes/VentanaDeConfirmacion.vue'
+import { useImpresion } from '@/almacenes/impresion'
 import { usePedido } from '@/almacenes/pedido'
 import type { Producto } from '@/servicios/catalogo'
 import { cancelarPedido, type Pedido } from '@/servicios/pedidos'
 import { formatearHora } from '@/utilidades/formato'
+import { comandaDePedido } from '@/utilidades/comanda'
 import { resumirPedido } from '@/utilidades/pedidos'
 
 const props = defineProps<{
@@ -22,6 +24,7 @@ const props = defineProps<{
 const emit = defineEmits<{ abrir: [pedido: Pedido]; cancelado: [pedido: Pedido] }>()
 
 const pedido = usePedido()
+const impresion = useImpresion()
 // El pedido que se está por cancelar (con la ventana de confirmación abierta).
 const porCancelar = ref<Pedido | null>(null)
 
@@ -63,7 +66,15 @@ function titulo(p: Pedido): string {
           <BaseBoton variante="secundario" :deshabilitado="!pedido.vacio" @click="emit('abrir', p)">
             {{ pedido.pedidoGuardado === p.id ? 'Abierto' : 'Abrir' }}
           </BaseBoton>
-          <button type="button" class="por-cobrar__cancelar" @click="porCancelar = p">
+          <button
+            type="button"
+            class="por-cobrar__enlace"
+            :aria-label="`Imprimir la comanda del pedido ${titulo(p)}`"
+            @click="impresion.imprimirComanda(comandaDePedido(p, props.carta))"
+          >
+            Imprimir
+          </button>
+          <button type="button" class="por-cobrar__enlace" @click="porCancelar = p">
             Cancelar
           </button>
         </div>
@@ -162,9 +173,10 @@ function titulo(p: Pedido): string {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--espacio-2);
 }
 
-.por-cobrar__cancelar {
+.por-cobrar__enlace {
   padding: var(--espacio-1) var(--espacio-2);
   background: none;
   border: none;

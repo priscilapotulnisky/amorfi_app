@@ -11,9 +11,12 @@ import { ref } from 'vue'
 import BaseAviso from '@/componentes/BaseAviso.vue'
 import BaseBoton from '@/componentes/BaseBoton.vue'
 import BaseVentana from '@/componentes/BaseVentana.vue'
+import { useImpresion } from '@/almacenes/impresion'
 import { ErrorDeApi } from '@/servicios/api'
+import { listarProductos, type Producto } from '@/servicios/catalogo'
 import { anularVenta, type MedioDePrecios, type Venta } from '@/servicios/ventas'
 import { nombreConForma } from '@/utilidades/carta'
+import { comandaDeVenta } from '@/utilidades/comanda'
 import { formatearFechaYHora, formatearPrecio } from '@/utilidades/formato'
 
 const props = defineProps<{
@@ -26,6 +29,26 @@ const PRECIOS_DE: Record<MedioDePrecios, string> = {
   efectivo: 'efectivo',
   transferencia: 'transferencia',
   credito: 'crédito',
+}
+
+const impresion = useImpresion()
+const preparandoComanda = ref(false)
+
+/**
+ * Imprime la comanda. Para agrupar por categoría hace falta la carta: se pide en el momento.
+ * Si no se puede, sale igual (todo en "Otros").
+ */
+async function imprimir() {
+  preparandoComanda.value = true
+  let carta: Producto[] = []
+  try {
+    carta = await listarProductos()
+  } catch {
+    // Sin la carta no se sabe la categoría, pero la cocina igual necesita la comanda.
+  } finally {
+    preparandoComanda.value = false
+  }
+  await impresion.imprimirComanda(comandaDeVenta(props.venta, carta))
 }
 
 // Qué se está por confirmar: anular la venta o corregirla (null: nada).
@@ -162,6 +185,14 @@ async function anular() {
           @click="confirmando = 'corregir'"
         >
           Corregir
+        </BaseBoton>
+        <BaseBoton
+          v-if="!venta.anulada"
+          variante="secundario"
+          :cargando="preparandoComanda"
+          @click="imprimir"
+        >
+          Imprimir comanda
         </BaseBoton>
         <BaseBoton variante="secundario" @click="emit('cerrar')">Cerrar</BaseBoton>
       </div>
