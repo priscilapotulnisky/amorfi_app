@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { StockDeProducto } from '@/servicios/stock'
-import { agruparStock, leerProduccion, nivelDeStock } from '@/utilidades/stock'
+import { agruparStock, describirItems, leerProduccion, nivelDeStock } from '@/utilidades/stock'
 
 const STOCK: StockDeProducto[] = [
   { producto_id: 1, nombre: 'Pollo', categoria: 'empanada_comun', cantidad: 12 },
@@ -64,5 +64,16 @@ describe('leerProduccion', () => {
 
     expect(Object.keys(errores)).toEqual(['1', '2', '3', '4'])
     expect(items).toEqual([{ producto_id: 5, cantidad: 12 }])
+  })
+})
+
+describe('describirItems', () => {
+  it('pone cada producto con su cantidad, en una línea', () => {
+    expect(
+      describirItems([
+        { producto_id: 1, nombre: 'Carne', categoria: 'empanada_comun', cantidad: 2 },
+        { producto_id: 3, nombre: 'Flan', categoria: 'postre', cantidad: 1 },
+      ]),
+    ).toBe('2 Carne, 1 Flan')
   })
 })

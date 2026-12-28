@@ -1,6 +1,11 @@
 /* Reglas de la pantalla de stock (puras: sin API ni pantalla, se prueban solas). */
 import type { Categoria } from '@/servicios/catalogo'
-import type { ItemDeProduccion, StockDeProducto } from '@/servicios/stock'
+import type {
+  ItemDeProduccion,
+  ItemDeSalida,
+  MotivoDeSalida,
+  StockDeProducto,
+} from '@/servicios/stock'
 
 import { CATEGORIAS } from './carta'
 import { paraBuscar } from './formato'
@@ -65,4 +70,15 @@ export function leerProduccion(escritas: Record<number, string>): ProduccionLeid
     }
   }
   return { items, errores }
+}
+
+/** Cómo se muestra cada motivo de salida. */
+export const TEXTO_DEL_MOTIVO: Record<MotivoDeSalida, string> = {
+  regalo: 'Regalo',
+  consumo_personal: 'Consumo del personal',
+}
+
+/** Los productos de una salida en una línea, ej.: "2 Carne, 1 Flan". */
+export function describirItems(items: ItemDeSalida[]): string {
+  return items.map((item) => `${item.cantidad} ${item.nombre}`).join(', ')
 }
