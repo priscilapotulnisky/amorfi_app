@@ -1,5 +1,6 @@
-"""Casos de uso del stock: cargar la producción, consultar cuánto hay, y descontar o
-devolver lo de las ventas (esto último lo usa el servicio de ventas).
+"""Casos de uso del stock: cargar la producción, las salidas (regalos y consumo del
+personal), consultar cuánto hay, y descontar o devolver lo de las ventas (esto último lo
+usa el servicio de ventas).
 
 El stock no se guarda como un número: es la suma de los movimientos de cada producto
 (la producción suma, las ventas restan y sus anulaciones devuelven).
@@ -10,16 +11,20 @@ solo como producción. Así el stock nunca queda negativo ni desfasado de lo rea
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from datetime import UTC, date, datetime, timedelta
 
 from amorfi.modelos import (
     Categoria,
     ItemDeVenta,
+    MotivoDeSalida,
     MovimientoDeStock,
     Producto,
+    SalidaDeStock,
     TipoDeItem,
     TipoDeMovimiento,
 )
-from amorfi.repositorios import movimientos_de_stock, productos, transaccion
+from amorfi.repositorios import movimientos_de_stock, productos, salidas_de_stock, transaccion
+from amorfi.servicios.historial import HORA_ARGENTINA, comienzo_del_dia
 from amorfi.servicios.productos import ProductoNoEncontrado
 
 # Solo estas categorías llevan stock. Las pizzas, "otro" y los ítems libres, no.
@@ -52,9 +57,24 @@ class ProduccionVacia(Exception):
         super().__init__("La producción tiene que tener al menos un producto.")
 
 
+class SalidaVacia(Exception):
+    def __init__(self) -> None:
+        super().__init__("La salida tiene que tener al menos un producto.")
+
+
+class SalidaNoEncontrada(Exception):
+    def __init__(self) -> None:
+        super().__init__("La salida no existe.")
+
+
+class SalidaYaAnulada(Exception):
+    def __init__(self) -> None:
+        super().__init__("La salida ya estaba anulada.")
+
+
 @dataclass(frozen=True)
 class ItemDeProduccion:
-    """Cuántas unidades de un producto se cocinaron."""
+    """Cuántas unidades de un producto se cocinaron (o salen, en una salida)."""
 
     producto_id: int
     cantidad: int
@@ -70,15 +90,9 @@ def lleva_stock(producto: Producto) -> bool:
     return producto.categoria in CATEGORIAS_CON_STOCK
 
 
-def cargar_produccion(
-    items: Sequence[ItemDeProduccion], usuario_id: int
-) -> list[MovimientoDeStock]:
-    """Suma al stock lo que se cocinó.
-
-    Controla toda la lista antes de guardar: si algo está mal, no se guarda nada.
-    """
-    if not items:
-        raise ProduccionVacia()
+def controlar_items(items: Sequence[ItemDeProduccion]) -> None:
+    """Controla que cada producto exista, lleve stock y esté activo, y que las cantidades
+    sean positivas. Si algo está mal, lanza la excepción que corresponde."""
     if any(item.cantidad < 1 for item in items):
         raise CantidadInvalida()
 
@@ -92,6 +106,18 @@ def cargar_produccion(
         if not producto.activo:
             raise ProductoDesactivado(producto.nombre)
 
+
+def cargar_produccion(
+    items: Sequence[ItemDeProduccion], usuario_id: int
+) -> list[MovimientoDeStock]:
+    """Suma al stock lo que se cocinó.
+
+    Controla toda la lista antes de guardar: si algo está mal, no se guarda nada.
+    """
+    if not items:
+        raise ProduccionVacia()
+    controlar_items(items)
+
     movimientos = [
         MovimientoDeStock(
             producto_id=item.producto_id,
@@ -104,6 +130,96 @@ def cargar_produccion(
     movimientos_de_stock.agregar_varios(movimientos)
     transaccion.confirmar()
     return movimientos
+
+
+# --- Salidas: lo que sale sin venderse (un regalo, lo que come el personal) ---
+
+
+def cargar_salida(
+    items: Sequence[ItemDeProduccion],
+    motivo: MotivoDeSalida,
+    nota: str | None,
+    usuario_id: int,
+) -> SalidaDeStock:
+    """Resta del stock lo que sale sin venderse. No es una venta: no toca la caja.
+
+    Como al vender, si no alcanza el stock, lo que falta se anota como producción (se armó
+    en el momento), así el stock nunca queda negativo. Si algo está mal, no se guarda nada.
+    """
+    if not items:
+        raise SalidaVacia()
+    controlar_items(items)
+
+    # Un mismo producto puede venir repetido: se suma en un solo movimiento.
+    unidades: dict[int, int] = {}
+    for item in items:
+        unidades[item.producto_id] = unidades.get(item.producto_id, 0) + item.cantidad
+
+    reservar(unidades, usuario_id)
+    salida = salidas_de_stock.agregar(
+        SalidaDeStock(usuario_id=usuario_id, motivo=motivo, nota=(nota or "").strip() or None)
+    )
+    movimientos_de_stock.agregar_varios(
+        MovimientoDeStock(
+            producto_id=producto_id,
+            tipo=TipoDeMovimiento.SALIDA,
+            cantidad=-cantidad,
+            salida_id=salida.id,
+            usuario_id=usuario_id,
+        )
+        for producto_id, cantidad in sorted(unidades.items())
+    )
+    transaccion.confirmar()
+    return salida
+
+
+def anular_salida(id_salida: int, usuario_id: int) -> SalidaDeStock:
+    """Anula una salida (no se borra) y devuelve al stock lo que había restado.
+
+    Lo que se anotó como producción porque faltaba stock queda (se cocinó igual), como
+    cuando se anula una venta.
+    """
+    salida = salidas_de_stock.buscar_por_id(id_salida, bloquear=True)
+    if salida is None:
+        raise SalidaNoEncontrada()
+    if salida.anulado:
+        raise SalidaYaAnulada()
+
+    movimientos_de_stock.agregar_varios(
+        MovimientoDeStock(
+            producto_id=resta.producto_id,
+            tipo=TipoDeMovimiento.DEVOLUCION,
+            cantidad=-resta.cantidad,
+            salida_id=salida.id,
+            usuario_id=usuario_id,
+        )
+        for resta in salida.movimientos
+        if resta.tipo is TipoDeMovimiento.SALIDA
+    )
+    salida.anulado_en = datetime.now(UTC)
+    salida.anulado_por_id = usuario_id
+    transaccion.confirmar()
+    return salida
+
+
+def hoy_en_argentina() -> date:
+    return datetime.now(HORA_ARGENTINA).date()
+
+
+def listar_salidas(dia: date) -> list[SalidaDeStock]:
+    """Las salidas de ese día (de Argentina), anuladas incluidas, en orden de llegada."""
+    return salidas_de_stock.listar_entre(
+        comienzo_del_dia(dia), comienzo_del_dia(dia + timedelta(days=1))
+    )
+
+
+def unidades_de_la_salida(salida: SalidaDeStock) -> list[tuple[Producto, int]]:
+    """Qué productos y cuántas unidades restó la salida (sin contar su devolución)."""
+    return [
+        (movimiento.producto, -movimiento.cantidad)
+        for movimiento in salida.movimientos
+        if movimiento.tipo is TipoDeMovimiento.SALIDA
+    ]
 
 
 def consultar_stock() -> list[StockDeProducto]:

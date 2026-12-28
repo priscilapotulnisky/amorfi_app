@@ -10,6 +10,7 @@ from amorfi.modelos.movimiento_de_stock import MovimientoDeStock, TipoDeMovimien
 from amorfi.modelos.pedido import ItemDePedido, Pedido
 from amorfi.modelos.producto import Categoria, Producto
 from amorfi.modelos.promo import ComponenteDePromo, Promo, PromoAplicada
+from amorfi.modelos.salida_de_stock import MotivoDeSalida, SalidaDeStock
 from amorfi.modelos.sesion_cerrada import SesionCerrada
 from amorfi.modelos.usuario import Rol, Usuario
 from amorfi.modelos.venta import FormaDePizza, ItemDeVenta, TipoDeItem, Venta
@@ -25,12 +26,14 @@ __all__ = [
     "ItemDeVenta",
     "MedioDePago",
     "MedioDePrecios",
+    "MotivoDeSalida",
     "MovimientoDeStock",
     "Pedido",
     "Producto",
     "Promo",
     "PromoAplicada",
     "Rol",
+    "SalidaDeStock",
     "SesionCerrada",
     "TipoDeItem",
     "TipoDeMovimiento",
