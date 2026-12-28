@@ -1,16 +1,38 @@
 <script setup lang="ts">
-/** Cargar un gasto en la caja abierta: qué fue, cuánto y con qué se pagó. */
-import { reactive, ref } from 'vue'
+/**
+ * Cargar un gasto en la caja abierta (qué fue, cuánto y con qué se pagó), o un ingreso
+ * con tipo="ingreso" (plata que entra sin ser una venta, ej.: alguien trae cambio).
+ */
+import { computed, reactive, ref } from 'vue'
 
 import BaseAviso from '@/componentes/BaseAviso.vue'
 import BaseBoton from '@/componentes/BaseBoton.vue'
 import BaseCampo from '@/componentes/BaseCampo.vue'
 import BaseVentana from '@/componentes/BaseVentana.vue'
 import { ErrorDeApi } from '@/servicios/api'
-import { cargarGasto, type Gasto, type MedioDePago } from '@/servicios/caja'
+import { cargarGasto, cargarIngreso, type Gasto, type MedioDePago } from '@/servicios/caja'
 import { leerPrecio } from '@/utilidades/productos'
 
-const emit = defineEmits<{ guardado: [gasto: Gasto]; cerrar: [] }>()
+const props = withDefaults(defineProps<{ tipo?: 'gasto' | 'ingreso' }>(), { tipo: 'gasto' })
+const emit = defineEmits<{ guardado: [movimiento: Gasto]; cerrar: [] }>()
+
+const TEXTOS = {
+  gasto: {
+    titulo: 'Cargar gasto',
+    descripcion: 'En qué se gastó (ej.: Hielo, Verdulería)',
+    faltaDescripcion: 'Escribí en qué se gastó.',
+    medio: 'Se pagó con',
+    noSePudo: 'No se pudo guardar el gasto.',
+  },
+  ingreso: {
+    titulo: 'Cargar ingreso',
+    descripcion: 'De dónde viene (ej.: Cambio que trajo Juan)',
+    faltaDescripcion: 'Escribí de dónde viene la plata.',
+    medio: 'Entró en',
+    noSePudo: 'No se pudo guardar el ingreso.',
+  },
+}
+const textos = computed(() => TEXTOS[props.tipo])
 
 // El mismo tope que controla la API.
 const LARGO_MAXIMO_DESCRIPCION = 200
@@ -30,16 +52,17 @@ async function guardar() {
   const descripcion = formulario.descripcion.trim()
   const monto = leerPrecio(formulario.monto)
   errores.value = {
-    ...(!descripcion && { descripcion: 'Escribí en qué se gastó.' }),
+    ...(!descripcion && { descripcion: textos.value.faltaDescripcion }),
     ...(monto === null && { monto: 'Un monto en pesos, sin centavos (ej.: 4500).' }),
   }
   if (!descripcion || monto === null) return
 
   guardando.value = true
   try {
-    emit('guardado', await cargarGasto(descripcion, monto, formulario.medio))
+    const cargar = props.tipo === 'gasto' ? cargarGasto : cargarIngreso
+    emit('guardado', await cargar(descripcion, monto, formulario.medio))
   } catch (e) {
-    errorGeneral.value = e instanceof ErrorDeApi ? e.message : 'No se pudo guardar el gasto.'
+    errorGeneral.value = e instanceof ErrorDeApi ? e.message : textos.value.noSePudo
   } finally {
     guardando.value = false
   }
@@ -47,13 +70,13 @@ async function guardar() {
 </script>
 
 <template>
-  <BaseVentana titulo="Cargar gasto" @cerrar="emit('cerrar')">
+  <BaseVentana :titulo="textos.titulo" @cerrar="emit('cerrar')">
     <form class="formulario" novalidate @submit.prevent="guardar">
       <BaseAviso v-if="errorGeneral" tipo="error">{{ errorGeneral }}</BaseAviso>
 
       <BaseCampo
         v-model="formulario.descripcion"
-        etiqueta="En qué se gastó (ej.: Hielo, Verdulería)"
+        :etiqueta="textos.descripcion"
         requerido
         :largo-maximo="LARGO_MAXIMO_DESCRIPCION"
         :error="errores.descripcion"
@@ -67,7 +90,7 @@ async function guardar() {
       />
 
       <fieldset class="formulario__medios">
-        <legend class="formulario__etiqueta">Se pagó con</legend>
+        <legend class="formulario__etiqueta">{{ textos.medio }}</legend>
         <label v-for="opcion in MEDIOS" :key="opcion.medio" class="formulario__medio">
           <input v-model="formulario.medio" type="radio" name="medio" :value="opcion.medio" />
           {{ opcion.texto }}

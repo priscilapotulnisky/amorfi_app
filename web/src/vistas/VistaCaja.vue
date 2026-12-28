@@ -1,13 +1,16 @@
 <script setup lang="ts">
 /*
-  La caja del día: sus números, cuánto debería haber en cada medio y los gastos (que se
-  cargan y se anulan acá). Si no hay ninguna abierta, deja abrirla. La ven y la manejan
+  La caja del día: sus números, cuánto debería haber en cada medio, los gastos y los
+  ingresos (plata que entra sin ser venta, ej.: alguien trae cambio), que se cargan y se
+  anulan acá. Si no hay ninguna abierta, deja abrirla. La ven y la manejan
   los dos roles. Al cerrarla, muestra la foto del cierre y deja abrir la siguiente.
   Si quedan pedidos por cobrar, el cierre lo avisa (se puede cerrar igual: los pedidos
   no son de ninguna caja y se cobran con la siguiente).
+  El resumen de la caja abierta y la foto del cierre se imprimen en la impresora de tickets.
 */
 import { onMounted, ref } from 'vue'
 
+import { useImpresion } from '@/almacenes/impresion'
 import AperturaDeCaja from '@/componentes/AperturaDeCaja.vue'
 import BaseAviso from '@/componentes/BaseAviso.vue'
 import BaseBoton from '@/componentes/BaseBoton.vue'
@@ -19,6 +22,7 @@ import VentanaGasto from '@/componentes/VentanaGasto.vue'
 import { ErrorDeApi } from '@/servicios/api'
 import {
   anularGasto,
+  anularIngreso,
   cerrarCaja,
   consultarCajaAbierta,
   type Caja,
@@ -27,12 +31,13 @@ import {
 import { listarPedidosPendientes } from '@/servicios/pedidos'
 import { formatearFechaYHora, formatearHora, formatearPrecio } from '@/utilidades/formato'
 
+const impresion = useImpresion()
 const caja = ref<Caja | null>(null)
 const cargando = ref(true)
 const error = ref('')
-// Las ventanas: cargar un gasto, o confirmar la anulación de uno.
-const cargandoGasto = ref(false)
-const gastoAAnular = ref<Gasto | null>(null)
+// Las ventanas: cargar un gasto o un ingreso, o confirmar la anulación de uno.
+const cargandoMovimiento = ref<'gasto' | 'ingreso' | null>(null)
+const aAnular = ref<{ tipo: 'gasto' | 'ingreso'; movimiento: Gasto } | null>(null)
 const confirmandoCierre = ref(false)
 // La caja que se acaba de cerrar (su foto), hasta que se abre la siguiente.
 const cerrada = ref<Caja | null>(null)
@@ -49,18 +54,26 @@ async function refrescar() {
   }
 }
 
-async function alCargarGasto() {
-  cargandoGasto.value = false
+/** Imprime el resumen de la caja abierta, con los números al día. */
+async function imprimirResumen() {
+  await refrescar()
+  if (caja.value) await impresion.imprimirCaja(caja.value)
+}
+
+async function alCargar() {
+  cargandoMovimiento.value = null
   await refrescar()
 }
 
-/** La acción que confirma la ventana: anular el gasto elegido. */
+/** La acción que confirma la ventana: anular el gasto o el ingreso elegido. */
 async function anularElElegido() {
-  if (gastoAAnular.value) await anularGasto(gastoAAnular.value.id)
+  if (!aAnular.value) return
+  const { tipo, movimiento } = aAnular.value
+  await (tipo === 'gasto' ? anularGasto : anularIngreso)(movimiento.id)
 }
 
-async function alAnularGasto() {
-  gastoAAnular.value = null
+async function alAnular() {
+  aAnular.value = null
   await refrescar()
 }
 
@@ -133,6 +146,9 @@ onMounted(cargar)
           </span>
         </div>
         <ResumenDeCaja :caja="cerrada" />
+        <BaseBoton variante="secundario" @click="impresion.imprimirCaja(cerrada)">
+          Imprimir cierre
+        </BaseBoton>
       </BaseTarjeta>
       <AperturaDeCaja v-if="abriendoOtra" @abierta="alAbrir" />
       <BaseBoton v-else variante="secundario" @click="abriendoOtra = true">
@@ -150,6 +166,7 @@ onMounted(cargar)
       <ResumenDeCaja :caja="caja" />
       <div class="caja__acciones">
         <BaseBoton variante="secundario" @click="cargar">Actualizar</BaseBoton>
+        <BaseBoton variante="secundario" @click="imprimirResumen">Imprimir resumen</BaseBoton>
         <BaseBoton variante="peligro" @click="pedirCierre">Cerrar caja</BaseBoton>
       </div>
     </BaseTarjeta>
@@ -157,13 +174,39 @@ onMounted(cargar)
     <section v-if="caja && !cargando && !error" class="gastos" aria-labelledby="titulo-gastos">
       <div class="gastos__encabezado">
         <h2 id="titulo-gastos" class="caja__subtitulo">Gastos</h2>
-        <BaseBoton @click="cargandoGasto = true">Cargar gasto</BaseBoton>
+        <BaseBoton @click="cargandoMovimiento = 'gasto'">Cargar gasto</BaseBoton>
       </div>
 
-      <ListaDeGastos :gastos="caja.gastos" anulables @anular="gastoAAnular = $event" />
+      <ListaDeGastos
+        :gastos="caja.gastos"
+        anulables
+        @anular="aAnular = { tipo: 'gasto', movimiento: $event }"
+      />
     </section>
 
-    <VentanaGasto v-if="cargandoGasto" @guardado="alCargarGasto" @cerrar="cargandoGasto = false" />
+    <section v-if="caja && !cargando && !error" class="gastos" aria-labelledby="titulo-ingresos">
+      <div class="gastos__encabezado">
+        <h2 id="titulo-ingresos" class="caja__subtitulo">Ingresos</h2>
+        <BaseBoton variante="secundario" @click="cargandoMovimiento = 'ingreso'">
+          Cargar ingreso
+        </BaseBoton>
+      </div>
+      <p class="caja__ayuda">Plata que entra sin ser una venta (ej.: alguien trae cambio).</p>
+
+      <ListaDeGastos
+        :gastos="caja.ingresos"
+        tipo="ingreso"
+        anulables
+        @anular="aAnular = { tipo: 'ingreso', movimiento: $event }"
+      />
+    </section>
+
+    <VentanaGasto
+      v-if="cargandoMovimiento"
+      :tipo="cargandoMovimiento"
+      @guardado="alCargar"
+      @cerrar="cargandoMovimiento = null"
+    />
 
     <VentanaDeConfirmacion
       v-if="confirmandoCierre && caja"
@@ -184,21 +227,22 @@ onMounted(cargar)
       <p>Al cerrar, estos números quedan guardados:</p>
       <ResumenDeCaja :caja="caja" />
       <BaseAviso tipo="info">
-        Después de cerrar, las ventas y los gastos de esta caja ya no se pueden anular.
+        Después de cerrar, las ventas, los gastos y los ingresos de esta caja ya no se pueden
+        anular.
       </BaseAviso>
     </VentanaDeConfirmacion>
 
     <VentanaDeConfirmacion
-      v-if="gastoAAnular"
-      titulo="Anular gasto"
-      texto-del-boton="Anular gasto"
+      v-if="aAnular"
+      :titulo="`Anular ${aAnular.tipo}`"
+      :texto-del-boton="`Anular ${aAnular.tipo}`"
       :accion="anularElElegido"
-      @hecho="alAnularGasto"
-      @cerrar="gastoAAnular = null"
+      @hecho="alAnular"
+      @cerrar="aAnular = null"
     >
       <p>
-        ¿Anular <strong>{{ gastoAAnular.descripcion }}</strong> ({{
-          formatearPrecio(gastoAAnular.monto)
+        ¿Anular <strong>{{ aAnular.movimiento.descripcion }}</strong> ({{
+          formatearPrecio(aAnular.movimiento.monto)
         }})? Deja de contar en la caja, pero queda registrado.
       </p>
     </VentanaDeConfirmacion>
@@ -246,7 +290,8 @@ onMounted(cargar)
   font-size: var(--tamano-grande);
 }
 
-.caja__desde {
+.caja__desde,
+.caja__ayuda {
   color: var(--texto-suave);
   font-size: var(--tamano-chico);
 }

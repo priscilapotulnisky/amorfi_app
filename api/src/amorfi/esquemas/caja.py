@@ -1,4 +1,4 @@
-"""La forma de los datos de la caja y los gastos: lo que entra y lo que sale."""
+"""La forma de los datos de la caja, los gastos y los ingresos: lo que entra y lo que sale."""
 
 from datetime import datetime
 
@@ -27,6 +27,16 @@ class DatosDeGastoNuevo(BaseModel):
     medio: MedioDePago
 
 
+class DatosDeIngresoNuevo(BaseModel):
+    """Plata que entra a la caja sin ser una venta (ej.: alguien trae cambio)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    descripcion: TextoSinEspaciosEnLosBordes = Field(min_length=1, max_length=200)
+    monto: Precio
+    medio: MedioDePago
+
+
 # --- Lo que sale ---
 
 
@@ -45,8 +55,23 @@ class GastoDetalle(BaseModel):
     anulado_por_id: int | None
 
 
+class IngresoDetalle(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    caja_id: int
+    creado_en: datetime
+    usuario_id: int
+    descripcion: str
+    monto: int
+    medio: MedioDePago
+    anulado: bool
+    anulado_en: datetime | None
+    anulado_por_id: int | None
+
+
 class CajaDetalle(BaseModel):
-    """La caja con sus números y sus gastos (también los anulados, marcados)."""
+    """La caja con sus números, sus gastos y sus ingresos (también los anulados, marcados)."""
 
     id: int
     abierta: bool
@@ -64,7 +89,10 @@ class CajaDetalle(BaseModel):
     total_vendido: int
     gastos_efectivo: int
     gastos_transferencia: int
+    ingresos_efectivo: int  # no son ventas: no suman a total_vendido
+    ingresos_transferencia: int
     efectivo_esperado: int
     transferencia_esperada: int
 
     gastos: list[GastoDetalle]
+    ingresos: list[IngresoDetalle]

@@ -4,6 +4,7 @@ import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { createMemoryHistory, type Router } from 'vue-router'
 
 import { crearRouter } from '@/router'
+import { useImpresion } from '@/almacenes/impresion'
 import { useSesion } from '@/almacenes/sesion'
 import App from '@/App.vue'
 import { opcionesPara } from '@/componentes/menu'
@@ -34,6 +35,27 @@ function montar() {
 }
 
 describe('PlantillaApp', () => {
+  it('el ticket a imprimir va en su zona, directo en <body> (fuera de la app)', async () => {
+    montar()
+    await flushPromises()
+
+    useImpresion().ticket = {
+      tipo: 'comanda',
+      comanda: {
+        titulo: 'PEDIDO #5',
+        momento: '2026-12-27T23:35:00Z',
+        cliente: null,
+        nota: null,
+        grupos: [{ titulo: 'FATAY', renglones: [{ cantidad: 1, nombre: 'Fatay' }] }],
+      },
+    }
+    await flushPromises()
+
+    const zona = document.querySelector('body > .zona-de-impresion')
+    expect(zona?.textContent).toContain('PEDIDO #5')
+    expect(zona?.textContent).toContain('Fatay')
+  })
+
   it('muestra quién entró y el menú', () => {
     const plantilla = montar()
 

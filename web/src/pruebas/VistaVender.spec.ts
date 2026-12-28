@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 
+import { useImpresion } from '@/almacenes/impresion'
 import { usePedido } from '@/almacenes/pedido'
 import VistaVender from '@/vistas/VistaVender.vue'
 
@@ -25,6 +26,9 @@ const CAJA = {
   total_vendido: 0,
   gastos_efectivo: 0,
   gastos_transferencia: 0,
+  ingresos_efectivo: 0,
+  ingresos_transferencia: 0,
+  ingresos: [],
   efectivo_esperado: 15000,
   transferencia_esperada: 0,
   gastos: [],
@@ -133,6 +137,7 @@ enableAutoUnmount(afterEach)
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.useRealTimers()
+  vi.restoreAllMocks()
 })
 
 async function montar() {
@@ -503,6 +508,21 @@ describe('VistaVender: cobrar', () => {
     expect(llamadasA(fetch, 'GET /api/stock')).toHaveLength(2)
   })
 
+  it('después de cobrar, el aviso deja imprimir la comanda de la venta', async () => {
+    vi.spyOn(window, 'print').mockImplementation(() => {})
+    const { vista } = await conUnPedido({ 'POST /api/ventas': respuesta(201, VENTA) })
+    await cobrar(vista)
+
+    await vista
+      .findAll('button')
+      .find((b) => b.text() === 'Imprimir comanda')!
+      .trigger('click')
+    await flushPromises()
+
+    expect(window.print).toHaveBeenCalledTimes(1)
+    expect(useImpresion().comanda?.titulo).toBe('VENTA #7')
+  })
+
   it('por transferencia, todo va a transferencia', async () => {
     const { vista, fetch } = await conUnPedido({ 'POST /api/ventas': respuesta(201, VENTA) })
     await vista
@@ -770,6 +790,26 @@ describe('VistaVender: cobrar', () => {
       expect(llamadasA(fetch, 'GET /api/stock')).toHaveLength(2)
     })
 
+    it('después de guardar, el aviso deja imprimir la comanda del pedido', async () => {
+      vi.spyOn(window, 'print').mockImplementation(() => {})
+      const { vista } = await conUnPedido({ 'POST /api/pedidos': respuesta(201, PEDIDO) })
+      await botonGuardar(vista).trigger('click')
+      await flushPromises()
+
+      await vista
+        .findAll('button')
+        .find((b) => b.text() === 'Imprimir comanda')!
+        .trigger('click')
+      await flushPromises()
+
+      expect(window.print).toHaveBeenCalledTimes(1)
+      const comanda = useImpresion().comanda!
+      expect(comanda.titulo).toBe('PEDIDO #5')
+      expect(comanda.grupos).toEqual([
+        { titulo: 'PIZZAS', renglones: [{ cantidad: 1, nombre: 'Muzzarella · Piedra' }] },
+      ])
+    })
+
     it('si no se puede guardar, lo dice y el pedido sigue', async () => {
       const { vista } = await conUnPedido({
         'POST /api/pedidos': errorDeApi(400, 'producto_no_disponible', 'Ese producto no está.'),
@@ -924,6 +964,29 @@ describe('VistaVender: la lista de pedidos por cobrar', () => {
     expect(usePedido().unidadesDe(1, 'molde')).toBe(2)
     expect(vista.text()).toContain('Un ítem quedó afuera')
     expect(botonCon(vista, 'Abierto').attributes('disabled')).toBeDefined()
+  })
+
+  it('cada pedido se puede reimprimir', async () => {
+    vi.spyOn(window, 'print').mockImplementation(() => {})
+    simularApi({
+      'GET /api/caja': respuesta(200, CAJA),
+      'GET /api/pedidos': respuesta(200, [PEDIDO]),
+    })
+    const vista = await montar()
+
+    await vista.get('[aria-label="Imprimir la comanda del pedido #5 · Juan"]').trigger('click')
+    await flushPromises()
+
+    expect(window.print).toHaveBeenCalledTimes(1)
+    expect(useImpresion().comanda?.grupos).toEqual([
+      {
+        titulo: 'PIZZAS',
+        renglones: [
+          { cantidad: 2, nombre: 'Muzzarella · Molde' },
+          { cantidad: 1, nombre: 'Vieja · Piedra' }, // desactivada, pero sale igual
+        ],
+      },
+    ])
   })
 
   it('con algo armado en pantalla no deja abrir otro (para no perderlo)', async () => {

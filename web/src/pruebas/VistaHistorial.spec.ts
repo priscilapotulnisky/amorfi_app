@@ -3,6 +3,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { routerKey } from 'vue-router'
 
+import { useImpresion } from '@/almacenes/impresion'
 import { usePedido } from '@/almacenes/pedido'
 
 import { formatearPrecio } from '@/utilidades/formato'
@@ -213,6 +214,9 @@ describe('VistaHistorial: cajas', () => {
     total_vendido: 32000,
     gastos_efectivo: 4000,
     gastos_transferencia: 0,
+    ingresos_efectivo: 0,
+    ingresos_transferencia: 0,
+    ingresos: [],
     efectivo_esperado: 38000,
     transferencia_esperada: 0,
     gastos: [
@@ -272,6 +276,57 @@ describe('VistaHistorial: cajas', () => {
     expect(ventana.get('tfoot').text()).toContain('Al cerrar había')
     expect(ventana.text()).toContain('Hielo')
     expect(ventana.find('.gasto__anular').exists()).toBe(false)
+  })
+
+  it('si la caja tuvo ingresos, también se ven (sin poder anularlos)', async () => {
+    const ingreso = {
+      id: 3,
+      caja_id: 1,
+      creado_en: '2026-12-26T17:00:00Z',
+      usuario_id: 1,
+      descripcion: 'Cambio',
+      monto: 5000,
+      medio: 'efectivo',
+      anulado: false,
+      anulado_en: null,
+      anulado_por_id: null,
+    }
+    simularFetch(
+      respuesta(200, pagina([])),
+      respuesta(200, {
+        resultados: [{ ...CAJA, ingresos: [ingreso], ingresos_efectivo: 5000 }],
+        total: 1,
+        pagina: 1,
+        por_pagina: 20,
+      }),
+    )
+    const vista = await montar()
+    await irACajas(vista)
+
+    await vista.get('button.caja').trigger('click')
+
+    const ventana = vista.get('dialog')
+    expect(ventana.text()).toContain('Ingresos')
+    expect(ventana.text()).toContain('Cambio')
+    expect(ventana.find('.gasto__anular').exists()).toBe(false)
+  })
+
+  it('"Imprimir" manda el resumen de esa caja a la impresora de tickets', async () => {
+    vi.spyOn(window, 'print').mockImplementation(() => {})
+    simularFetch(
+      respuesta(200, pagina([])),
+      respuesta(200, { resultados: [CAJA], total: 1, pagina: 1, por_pagina: 20 }),
+    )
+    const vista = await montar()
+    await irACajas(vista)
+    await vista.get('button.caja').trigger('click')
+
+    await boton(vista, 'Imprimir').trigger('click')
+    await flushPromises()
+
+    expect(window.print).toHaveBeenCalledTimes(1)
+    expect(useImpresion().ticket).toEqual({ tipo: 'caja', caja: CAJA })
+    vi.restoreAllMocks()
   })
 
   it('"Ver sus ventas" muestra las ventas de esa caja, y "Ver por día" vuelve', async () => {

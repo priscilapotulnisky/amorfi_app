@@ -1,4 +1,4 @@
-"""Rutas de la caja y los gastos: abrir, ver, cerrar, gastos e historial de cajas.
+"""Rutas de la caja: abrir, ver, cerrar, gastos, ingresos e historial de cajas.
 
 Todas para los dos roles.
 """
@@ -8,9 +8,16 @@ from flask_jwt_extended import get_current_user
 
 from amorfi.autenticacion import requiere_rol
 from amorfi.errores import respuesta_de_error
-from amorfi.esquemas.caja import CajaDetalle, DatosDeApertura, DatosDeGastoNuevo, GastoDetalle
+from amorfi.esquemas.caja import (
+    CajaDetalle,
+    DatosDeApertura,
+    DatosDeGastoNuevo,
+    DatosDeIngresoNuevo,
+    GastoDetalle,
+    IngresoDetalle,
+)
 from amorfi.esquemas.historial import Paginado, pagina_json
-from amorfi.modelos import Gasto, Rol, Usuario
+from amorfi.modelos import Gasto, Ingreso, Rol, Usuario
 from amorfi.rutas.validacion import validar_consulta, validar_json
 from amorfi.servicios import caja as servicio_caja
 from amorfi.servicios import historial
@@ -21,7 +28,7 @@ LOS_DOS_ROLES = (Rol.ADMINISTRADOR, Rol.EMPLEADO)
 
 
 def detalle(resumen: servicio_caja.ResumenDeCaja) -> dict[str, object]:
-    """La caja con sus números y sus gastos, lista para JSON."""
+    """La caja con sus números, sus gastos y sus ingresos, lista para JSON."""
     abierta = resumen.caja
     return CajaDetalle(
         id=abierta.id,
@@ -39,14 +46,21 @@ def detalle(resumen: servicio_caja.ResumenDeCaja) -> dict[str, object]:
         total_vendido=resumen.total_vendido,
         gastos_efectivo=resumen.gastos_efectivo,
         gastos_transferencia=resumen.gastos_transferencia,
+        ingresos_efectivo=resumen.ingresos_efectivo,
+        ingresos_transferencia=resumen.ingresos_transferencia,
         efectivo_esperado=resumen.efectivo_esperado,
         transferencia_esperada=resumen.transferencia_esperada,
         gastos=[GastoDetalle.model_validate(gasto) for gasto in abierta.gastos],
+        ingresos=[IngresoDetalle.model_validate(ingreso) for ingreso in abierta.ingresos],
     ).model_dump(mode="json")
 
 
 def detalle_de_gasto(gasto: Gasto) -> dict[str, object]:
     return GastoDetalle.model_validate(gasto).model_dump(mode="json")
+
+
+def detalle_de_ingreso(ingreso: Ingreso) -> dict[str, object]:
+    return IngresoDetalle.model_validate(ingreso).model_dump(mode="json")
 
 
 def sin_caja_abierta(estado: int) -> tuple[Response, int]:
@@ -124,6 +138,40 @@ def anular_gasto(id_gasto: int) -> Response | tuple[Response, int]:
     except servicio_caja.CajaCerrada as error:
         return respuesta_de_error("caja_cerrada", str(error), 409)
     return jsonify(detalle_de_gasto(gasto))
+
+
+# --- Ingresos ---
+
+
+@caja.post("/ingresos")
+@requiere_rol(*LOS_DOS_ROLES)
+def cargar_ingreso() -> tuple[Response, int]:
+    """Anota plata que entra a la caja abierta sin ser una venta. 409 si no hay ninguna."""
+    datos = validar_json(DatosDeIngresoNuevo)
+    usuario: Usuario = get_current_user()
+    try:
+        ingreso = servicio_caja.cargar_ingreso(
+            datos.descripcion, datos.monto, datos.medio, usuario.id
+        )
+    except servicio_caja.NoHayCajaAbierta:
+        return sin_caja_abierta(409)
+    return jsonify(detalle_de_ingreso(ingreso)), 201
+
+
+@caja.post("/ingresos/<int:id_ingreso>/anular")
+@requiere_rol(*LOS_DOS_ROLES)
+def anular_ingreso(id_ingreso: int) -> Response | tuple[Response, int]:
+    """Anula un ingreso (no se borra). Solo si su caja sigue abierta."""
+    usuario: Usuario = get_current_user()
+    try:
+        ingreso = servicio_caja.anular_ingreso(id_ingreso, usuario.id)
+    except servicio_caja.IngresoNoEncontrado as error:
+        return respuesta_de_error("ingreso_no_encontrado", str(error), 404)
+    except servicio_caja.IngresoYaAnulado as error:
+        return respuesta_de_error("ingreso_ya_anulado", str(error), 409)
+    except servicio_caja.CajaCerrada as error:
+        return respuesta_de_error("caja_cerrada", str(error), 409)
+    return jsonify(detalle_de_ingreso(ingreso))
 
 
 # --- Historial de cajas ---

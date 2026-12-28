@@ -1,8 +1,9 @@
-"""Casos de uso de la caja: abrirla, cargar y anular gastos, ver cuánto debería haber
-y cerrarla.
+"""Casos de uso de la caja: abrirla, cargar y anular gastos e ingresos, ver cuánto
+debería haber y cerrarla.
 
-En cada medio debería haber: inicial + lo cobrado en las ventas vigentes - los gastos
-vigentes. Lo cobrado con crédito entra a Mercado Pago (suma a transferencia).
+En cada medio debería haber: inicial + lo cobrado en las ventas vigentes + los ingresos
+vigentes - los gastos vigentes. Lo cobrado con crédito entra a Mercado Pago (suma a
+transferencia). Los ingresos (ej.: alguien trae cambio) no son ventas: no suman a lo vendido.
 Al cerrar se guarda una foto de esos números, y la caja ya no cambia.
 """
 
@@ -12,8 +13,8 @@ from datetime import UTC, datetime
 
 from sqlalchemy.exc import IntegrityError
 
-from amorfi.modelos import Caja, Gasto, MedioDePago
-from amorfi.repositorios import cajas, gastos, transaccion, ventas
+from amorfi.modelos import Caja, Gasto, Ingreso, MedioDePago
+from amorfi.repositorios import cajas, gastos, ingresos, transaccion, ventas
 from amorfi.repositorios.ventas import TotalesDeVentas
 
 # --- Errores ---
@@ -45,8 +46,8 @@ class MontoInvalido(Exception):
 
 
 class DescripcionVacia(Exception):
-    def __init__(self) -> None:
-        super().__init__("El gasto tiene que tener una descripción.")
+    def __init__(self, que: str = "gasto") -> None:
+        super().__init__(f"El {que} tiene que tener una descripción.")
 
 
 class GastoNoEncontrado(Exception):
@@ -59,12 +60,23 @@ class GastoYaAnulado(Exception):
         super().__init__("Ese gasto ya estaba anulado.")
 
 
+class IngresoNoEncontrado(Exception):
+    def __init__(self) -> None:
+        super().__init__("No existe ese ingreso.")
+
+
+class IngresoYaAnulado(Exception):
+    def __init__(self) -> None:
+        super().__init__("Ese ingreso ya estaba anulado.")
+
+
 # --- Cuánto debería haber ---
 
 
 @dataclass(frozen=True)
 class ResumenDeCaja:
-    """La caja con sus números: lo inicial, lo cobrado, lo gastado y lo que debería haber."""
+    """La caja con sus números: lo inicial, lo cobrado, lo que entró y salió, y lo que
+    debería haber."""
 
     caja: Caja
     cantidad_de_ventas: int
@@ -73,14 +85,22 @@ class ResumenDeCaja:
     gastos_efectivo: int
     gastos_transferencia: int
     ventas_credito: int = 0  # lo cobrado con crédito: entra a Mercado Pago
+    ingresos_efectivo: int = 0
+    ingresos_transferencia: int = 0
 
     @property
     def total_vendido(self) -> int:
+        """Solo las ventas: los ingresos no son ventas."""
         return self.ventas_efectivo + self.ventas_transferencia + self.ventas_credito
 
     @property
     def efectivo_esperado(self) -> int:
-        return self.caja.efectivo_inicial + self.ventas_efectivo - self.gastos_efectivo
+        return (
+            self.caja.efectivo_inicial
+            + self.ventas_efectivo
+            + self.ingresos_efectivo
+            - self.gastos_efectivo
+        )
 
     @property
     def transferencia_esperada(self) -> int:
@@ -88,22 +108,25 @@ class ResumenDeCaja:
             self.caja.transferencia_inicial
             + self.ventas_transferencia
             + self.ventas_credito
+            + self.ingresos_transferencia
             - self.gastos_transferencia
         )
 
 
 def resumir_varias(lista: Sequence[Caja]) -> list[ResumenDeCaja]:
-    """Los números de varias cajas, calculados en la base: dos consultas para todas
-    (no dos por caja), sin traer las ventas."""
+    """Los números de varias cajas, calculados en la base: tres consultas para todas
+    (no tres por caja), sin traer las ventas."""
     ids = {caja.id for caja in lista}
     vendido = ventas.totales_por_caja(ids)
     gastado = gastos.totales_por_caja(ids)
+    entrado = ingresos.totales_por_caja(ids)
     sin_ventas = TotalesDeVentas(0, 0, 0)
 
     resumenes = []
     for caja in lista:
         vendido_en_la_caja = vendido.get(caja.id, sin_ventas)
         gastado_en_la_caja = gastado.get(caja.id, {})
+        entrado_en_la_caja = entrado.get(caja.id, {})
         resumenes.append(
             ResumenDeCaja(
                 caja=caja,
@@ -113,6 +136,8 @@ def resumir_varias(lista: Sequence[Caja]) -> list[ResumenDeCaja]:
                 ventas_credito=vendido_en_la_caja.credito,
                 gastos_efectivo=gastado_en_la_caja.get(MedioDePago.EFECTIVO, 0),
                 gastos_transferencia=gastado_en_la_caja.get(MedioDePago.TRANSFERENCIA, 0),
+                ingresos_efectivo=entrado_en_la_caja.get(MedioDePago.EFECTIVO, 0),
+                ingresos_transferencia=entrado_en_la_caja.get(MedioDePago.TRANSFERENCIA, 0),
             )
         )
     return resumenes
@@ -212,3 +237,43 @@ def anular_gasto(id_gasto: int, usuario_id: int) -> Gasto:
     gasto.anulado_por_id = usuario_id
     transaccion.confirmar()
     return gasto
+
+
+# --- Ingresos ---
+
+
+def cargar_ingreso(descripcion: str, monto: int, medio: MedioDePago, usuario_id: int) -> Ingreso:
+    """Anota plata que entra a la caja abierta sin ser una venta (ej.: alguien trae cambio).
+
+    Lanza NoHayCajaAbierta si no hay ninguna.
+    """
+    descripcion = descripcion.strip()
+    if not descripcion:
+        raise DescripcionVacia("ingreso")
+    if monto <= 0:
+        raise MontoInvalido("El monto del ingreso tiene que ser mayor que cero.")
+
+    caja = caja_abierta(bloquear=True)
+    ingreso = Ingreso(
+        caja_id=caja.id, usuario_id=usuario_id, descripcion=descripcion, monto=monto, medio=medio
+    )
+    ingresos.agregar(ingreso)
+    transaccion.confirmar()
+    return ingreso
+
+
+def anular_ingreso(id_ingreso: int, usuario_id: int) -> Ingreso:
+    """Anula un ingreso (no se borra). Solo si su caja sigue abierta."""
+    ingreso = ingresos.buscar_por_id(id_ingreso)
+    if ingreso is None:
+        raise IngresoNoEncontrado()
+    if ingreso.anulado:
+        raise IngresoYaAnulado()
+    abierta = cajas.buscar_abierta(bloquear=True)
+    if abierta is None or abierta.id != ingreso.caja_id:
+        raise CajaCerrada()
+
+    ingreso.anulado_en = datetime.now(UTC)
+    ingreso.anulado_por_id = usuario_id
+    transaccion.confirmar()
+    return ingreso

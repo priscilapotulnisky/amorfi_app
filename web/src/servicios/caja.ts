@@ -16,7 +16,10 @@ export interface Gasto {
   anulado_por_id: number | null
 }
 
-/** La caja con sus números: lo inicial, lo vendido, los gastos y lo que debería haber. */
+/** Plata que entra a la caja sin ser una venta (ej.: alguien trae cambio): como un gasto al revés. */
+export type Ingreso = Gasto
+
+/** La caja con sus números: lo inicial, lo vendido, los gastos, los ingresos y lo que debería haber. */
 export interface Caja {
   id: number
   abierta: boolean
@@ -33,9 +36,12 @@ export interface Caja {
   total_vendido: number
   gastos_efectivo: number
   gastos_transferencia: number
+  ingresos_efectivo: number // no son ventas: no suman a total_vendido
+  ingresos_transferencia: number
   efectivo_esperado: number
   transferencia_esperada: number
   gastos: Gasto[]
+  ingresos: Ingreso[]
 }
 
 /** La caja abierta, o null si no hay ninguna. */
@@ -65,6 +71,20 @@ export function cargarGasto(
 /** Anula un gasto (no se borra: queda marcado). Solo si su caja sigue abierta. */
 export function anularGasto(id: number): Promise<Gasto> {
   return api.crear<Gasto>(`/gastos/${id}/anular`)
+}
+
+/** Anota plata que entra a la caja abierta sin ser una venta (ej.: alguien trae cambio). */
+export function cargarIngreso(
+  descripcion: string,
+  monto: number,
+  medio: MedioDePago,
+): Promise<Ingreso> {
+  return api.crear<Ingreso>('/ingresos', { descripcion, monto, medio })
+}
+
+/** Anula un ingreso (no se borra: queda marcado). Solo si su caja sigue abierta. */
+export function anularIngreso(id: number): Promise<Ingreso> {
+  return api.crear<Ingreso>(`/ingresos/${id}/anular`)
 }
 
 /** Cierra la caja abierta y devuelve la foto de sus números. */

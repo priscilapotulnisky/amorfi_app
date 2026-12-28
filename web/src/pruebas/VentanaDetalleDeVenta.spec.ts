@@ -1,5 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia, type Pinia } from 'pinia'
+
+import { useImpresion } from '@/almacenes/impresion'
 
 import VentanaDetalleDeVenta from '@/componentes/VentanaDetalleDeVenta.vue'
 import type { Venta } from '@/servicios/ventas'
@@ -56,10 +59,21 @@ enableAutoUnmount(afterEach)
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+let pinia: Pinia
+
+beforeEach(() => {
+  pinia = createPinia()
+  setActivePinia(pinia)
 })
 
 function montar(venta: Venta = VENTA, hayPedidoEnPantalla = false) {
-  return mount(VentanaDetalleDeVenta, { props: { venta, hayPedidoEnPantalla } })
+  return mount(VentanaDetalleDeVenta, {
+    props: { venta, hayPedidoEnPantalla },
+    global: { plugins: [pinia] },
+  })
 }
 
 function boton(vista: ReturnType<typeof montar>, texto: string) {
@@ -117,6 +131,53 @@ describe('VentanaDetalleDeVenta', () => {
     expect(vista.emitted('anulada')).toBeUndefined()
   })
 
+  it('imprime la comanda de la venta, agrupada con la carta que pide en el momento', async () => {
+    vi.spyOn(window, 'print').mockImplementation(() => {})
+    const pizza = { categoria: 'pizza', descripcion: null, activo: true }
+    const fetch = simularFetch(
+      respuesta(200, [
+        {
+          ...pizza,
+          id: 1,
+          nombre: 'Muzzarella',
+          precio_efectivo: 8000,
+          precio_transferencia: 8500,
+        },
+        { ...pizza, id: 2, nombre: 'Especial', precio_efectivo: 9000, precio_transferencia: 9500 },
+      ]),
+    )
+    const vista = montar()
+
+    await boton(vista, 'Imprimir comanda')!.trigger('click')
+    await flushPromises()
+
+    expect(llamada(fetch, 0).direccion).toBe('/api/productos')
+    expect(window.print).toHaveBeenCalledTimes(1)
+    const comanda = useImpresion().comanda!
+    expect(comanda.titulo).toBe('VENTA #9')
+    expect(comanda.grupos).toEqual([
+      {
+        titulo: 'PIZZAS',
+        renglones: [
+          { cantidad: 2, nombre: 'Muzzarella · Piedra' },
+          { cantidad: 1, nombre: 'Especial · Molde' },
+        ],
+      },
+    ])
+  })
+
+  it('si no puede pedir la carta, la comanda sale igual (todo en "Otros")', async () => {
+    vi.spyOn(window, 'print').mockImplementation(() => {})
+    simularFetch(errorDeApi(500, 'error_del_servidor'))
+    const vista = montar()
+
+    await boton(vista, 'Imprimir comanda')!.trigger('click')
+    await flushPromises()
+
+    expect(window.print).toHaveBeenCalledTimes(1)
+    expect(useImpresion().comanda!.grupos.map((g) => g.titulo)).toEqual(['OTROS'])
+  })
+
   it('con un pedido a medio armar en Vender, no deja corregir', () => {
     const vista = montar(VENTA, true)
 
@@ -167,5 +228,6 @@ describe('VentanaDetalleDeVenta', () => {
     expect(vista.text()).toContain('Anulada el')
     expect(boton(vista, 'Anular venta')).toBeUndefined()
     expect(boton(vista, 'Corregir')).toBeUndefined()
+    expect(boton(vista, 'Imprimir comanda')).toBeUndefined()
   })
 })
