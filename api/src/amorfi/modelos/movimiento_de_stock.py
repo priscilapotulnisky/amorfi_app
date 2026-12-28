@@ -8,9 +8,10 @@ from datetime import datetime
 from enum import StrEnum
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from amorfi.extensiones import Base
+from amorfi.modelos.producto import Producto
 from amorfi.modelos.venta import enum_como_texto
 
 
@@ -55,6 +56,7 @@ class MovimientoDeStock(Base):
 
     # Con índice: el stock de un producto es la suma de sus movimientos.
     producto_id: Mapped[int] = mapped_column(ForeignKey("productos.id"), index=True)
+    producto: Mapped[Producto] = relationship()
     tipo: Mapped[TipoDeMovimiento] = mapped_column(
         enum_como_texto(TipoDeMovimiento, "tipo_de_movimiento")
     )

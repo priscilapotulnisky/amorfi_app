@@ -14,6 +14,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from amorfi.extensiones import Base
 from amorfi.modelos.movimiento_de_stock import MovimientoDeStock
+from amorfi.modelos.usuario import Usuario
 from amorfi.modelos.venta import enum_como_texto
 
 
@@ -38,6 +39,8 @@ class SalidaDeStock(Base):
         DateTime(timezone=True), server_default=func.now(), index=True
     )
     usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
+    # Quién la cargó (para mostrar su nombre en la lista).
+    usuario: Mapped[Usuario] = relationship(foreign_keys=[usuario_id])
 
     motivo: Mapped[MotivoDeSalida] = mapped_column(
         enum_como_texto(MotivoDeSalida, "motivo_de_salida")
