@@ -90,9 +90,12 @@ def test_solo_produccion_sirve_el_front(produccion: Flask) -> None:
     assert crear_app("pruebas").config["SERVIR_FRONT"] is False
 
 
-# Lo que mandan los intermediarios de Render: quien pide y, después, Cloudflare.
+# Lo que mandan los intermediarios de Render (como se vio en sus logs): quien pide, después
+# Cloudflare y por último el proxy interno de Render.
 CLIENTE = "200.1.2.3"
-CLOUDFLARE = "104.22.17.40"
+CLOUDFLARE = "172.71.146.113"
+RENDER = "10.25.77.91"
+CADENA = f"{CLIENTE}, {CLOUDFLARE}, {RENDER}"
 
 
 def quien_soy(app: Flask, cabeceras: dict[str, str]) -> dict[str, str]:
@@ -109,19 +112,17 @@ def quien_soy(app: Flask, cabeceras: dict[str, str]) -> dict[str, str]:
 
 
 def test_en_produccion_se_usa_la_ip_real_detras_de_cloudflare_y_render(produccion: Flask) -> None:
-    visto = quien_soy(
-        produccion,
-        {"X-Forwarded-For": f"{CLIENTE}, {CLOUDFLARE}", "X-Forwarded-Proto": "https"},
-    )
+    visto = quien_soy(produccion, {"X-Forwarded-For": CADENA, "X-Forwarded-Proto": "https"})
 
-    # La de quien pide, no la de Cloudflare (que es la misma para todos).
+    # La de quien pide: ni la de Cloudflare (cambia en cada pedido) ni la de Render (es la
+    # misma para todos).
     assert visto == {"ip": CLIENTE, "esquema": "https"}
 
 
 def test_una_ip_falsa_que_manda_alguien_no_se_usa(produccion: Flask) -> None:
     # Alguien manda su propio X-Forwarded-For para hacerse pasar por otro: Cloudflare
     # agrega la dirección real después, y esa es la que cuenta.
-    visto = quien_soy(produccion, {"X-Forwarded-For": f"1.1.1.1, {CLIENTE}, {CLOUDFLARE}"})
+    visto = quien_soy(produccion, {"X-Forwarded-For": f"1.1.1.1, {CADENA}"})
 
     assert visto["ip"] == CLIENTE
 
@@ -133,8 +134,6 @@ def test_fuera_de_produccion_no_se_cree_en_esas_cabeceras() -> None:
     def quien_soy() -> dict[str, str]:
         return {"ip": request.remote_addr or ""}
 
-    respuesta = app.test_client().get(
-        "/api/quien-soy", headers={"X-Forwarded-For": f"{CLIENTE}, {CLOUDFLARE}"}
-    )
+    respuesta = app.test_client().get("/api/quien-soy", headers={"X-Forwarded-For": CADENA})
 
-    assert respuesta.get_json()["ip"] not in (CLIENTE, CLOUDFLARE)
+    assert respuesta.get_json()["ip"] not in (CLIENTE, CLOUDFLARE, RENDER)
