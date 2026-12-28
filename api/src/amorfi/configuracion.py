@@ -33,6 +33,8 @@ class Configuracion:
     SECRET_KEY: str
     SQLALCHEMY_DATABASE_URI: str
     TESTING: bool = False
+    # En la nube, la app también sirve el front ya armado (ver front.py).
+    SERVIR_FRONT: bool = False
 
     # --- Sesiones con JWT (flask-jwt-extended). Iguales en todos los entornos. ---
     # Los tokens se firman con SECRET_KEY.
@@ -61,7 +63,8 @@ class Configuracion:
 
     # --- Límite de intentos (Flask-Limiter) ---
     # Dónde se cuentan los intentos. "memory://" sirve mientras la API corra en un solo
-    # proceso; al publicar con varios, habrá que pasar a una base compartida (Redis).
+    # proceso (en la nube: un solo proceso de gunicorn, con varios hilos); con varios
+    # procesos habría que pasar a una base compartida (Redis).
     RATELIMIT_STORAGE_URI: str = "memory://"
     # Agrega a la respuesta cuántos intentos quedan y cuánto esperar (Retry-After).
     RATELIMIT_HEADERS_ENABLED: bool = True
@@ -135,6 +138,7 @@ def configuracion_produccion() -> Configuracion:
         ENTORNO="produccion",
         SECRET_KEY=leer_clave_secreta(exigir_largo=True),
         SQLALCHEMY_DATABASE_URI=leer_url_base_de_datos("DATABASE_URL"),
+        SERVIR_FRONT=True,
     )
 
 
