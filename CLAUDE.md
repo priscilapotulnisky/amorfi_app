@@ -120,6 +120,9 @@ rutas → servicios → repositorios → modelos
   pizzas, "otro" e ítems libres no. Sin stock se puede vender igual (se arma en el momento):
   lo que falta se anota solo como producción, así el stock nunca queda negativo.
   La producción la carga cualquier usuario.
+- Salidas: lo que sale del stock sin venderse (regalo o consumo del personal), con nota
+  opcional. Se carga desde Stock (cualquier usuario), no toca la caja y, si no alcanza, lo que
+  falta se anota como producción. Se anulan como las ventas (el stock vuelve).
 - Los productos no se borran: se desactivan (para no romper el historial).
 - Caja: se abre al empezar la jornada con el efectivo y el saldo de Mercado Pago iniciales.
   Sin caja abierta no se cobra (sí se guardan pedidos por cobrar); nunca hay dos abiertas.
