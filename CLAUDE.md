@@ -141,6 +141,11 @@ Front: 8 Base y login · 9 Catálogo · 10 Ventas · 11 Stock y producción · 1
 
 13 Publicar
 
-**Estado:** Etapas 1 a 12 terminadas: la API y el front están completos (con las correcciones
-pedidas con el uso: vuelto, piedra o molde, crédito, pedidos por cobrar, corregir ventas y
-elegir promos). Sigue la etapa 13 (Publicar).
+**Estado:** Las 13 etapas están terminadas. La app está publicada y en uso: un solo servicio
+gratis en Render (Oregon), que es la API y además sirve el front, con la base PostgreSQL en
+Supabase (us-west-2). Cada merge a `main` se publica solo, y las migraciones se aplican al
+arrancar. Después del uso se agregaron: vuelto, piedra o molde, crédito, pedidos por cobrar,
+corregir ventas, elegir promos, ingresos de caja, comanda y ticket de caja para la impresora,
+y salidas de stock (regalos y consumo del personal).
+Mantenimiento: copia de seguridad semanal con `pg_dump` 17 (guía en el README) y cron-job.org
+cada 10 minutos para que Render no se duerma.
