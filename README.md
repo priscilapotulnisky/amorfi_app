@@ -44,7 +44,7 @@ armado) y la base de datos va en **Supabase**. Los dos tienen plan gratis. La co
 Render está en [render.yaml](render.yaml).
 
 ```
-navegador ──► Render (app web, Virginia) ──► Supabase (PostgreSQL, Virginia)
+navegador ──► Render (app web, Oregon) ──► Supabase (PostgreSQL, Oregon)
 ```
 
 Lo que hay que saber del plan gratis:
@@ -70,14 +70,21 @@ Lo que hay que saber del plan gratis:
    - **Database Password:** usá el botón para generarla y **guardala** en un lugar seguro (un
      gestor de contraseñas). Mejor que tenga solo letras y números: otros símbolos hay que
      escribirlos de otra forma dentro de la dirección.
-   - **Region:** East US (North Virginia), la misma región que la app en Render.
+   - **Region:** Americas. Supabase elige la zona: la base de Amorfi quedó en `us-west-2`
+     (Oregon), y por eso la app en Render también está en Oregon (`region` en `render.yaml`).
+     Si algún día se crea otro proyecto en otra zona, hay que cambiar esa línea antes de crear
+     el servicio en Render (después no se puede cambiar).
    - Si ofrece la opción **Data API**, desactivala: la app habla con la base directamente y
      no la necesita (así las tablas no quedan expuestas por otro camino).
 3. Cuando el proyecto esté listo, tocá **Connect** (arriba) y buscá la dirección del
    **Session pooler**. Es la que funciona desde Render. Tiene esta forma:
    ```
-   postgresql://postgres.xxxxxxxx:[YOUR-PASSWORD]@aws-0-us-east-1.pooler.supabase.com:5432/postgres
+   postgresql://postgres.xxxxxxxx:[YOUR-PASSWORD]@aws-0-us-west-2.pooler.supabase.com:5432/postgres
    ```
+   Supabase muestra otras dos que **no** sirven: la que empieza con `db.` (conexión directa,
+   solo por IPv6, que Render no tiene) y la del puerto `6543` con `?pgbouncer=true`
+   (Transaction pooler, para otras herramientas). La buena es la de `pooler.supabase.com` y
+   puerto **5432**.
 4. Reemplazá `[YOUR-PASSWORD]` (con los corchetes) por la contraseña del punto 2. Esa es la
    **dirección de la base**: la vas a usar en los pasos 2, 3 y 5.
 

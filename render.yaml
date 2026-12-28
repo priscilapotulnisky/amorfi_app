@@ -9,9 +9,9 @@ services:
     name: amorfi
     runtime: python
     plan: free
-    # Render no tiene región en Sudamérica. Virginia, igual que la base en Supabase
+    # Render no tiene región en Sudamérica. Oregon, igual que la base en Supabase (us-west-2)
     # (que la app y la base estén cerca importa más que la distancia al navegador).
-    region: virginia
+    region: oregon
     # Se publica lo que está en main (que siempre funciona), cada vez que cambia.
     branch: main
     autoDeploy: true
