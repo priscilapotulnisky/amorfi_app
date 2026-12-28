@@ -35,16 +35,19 @@ function montar() {
 }
 
 describe('PlantillaApp', () => {
-  it('la comanda a imprimir va en su zona, directo en <body> (fuera de la app)', async () => {
+  it('el ticket a imprimir va en su zona, directo en <body> (fuera de la app)', async () => {
     montar()
     await flushPromises()
 
-    useImpresion().comanda = {
-      titulo: 'PEDIDO #5',
-      momento: '2026-12-27T23:35:00Z',
-      cliente: null,
-      nota: null,
-      grupos: [{ titulo: 'FATAY', renglones: [{ cantidad: 1, nombre: 'Fatay' }] }],
+    useImpresion().ticket = {
+      tipo: 'comanda',
+      comanda: {
+        titulo: 'PEDIDO #5',
+        momento: '2026-12-27T23:35:00Z',
+        cliente: null,
+        nota: null,
+        grupos: [{ titulo: 'FATAY', renglones: [{ cantidad: 1, nombre: 'Fatay' }] }],
+      },
     }
     await flushPromises()
 

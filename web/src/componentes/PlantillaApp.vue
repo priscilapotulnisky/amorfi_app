@@ -2,14 +2,16 @@
 /*
   El armazón de las pantallas con sesión: encabezado arriba y menú.
   En el celular el menú va abajo (a mano del pulgar); en la compu, al costado.
-  También tiene la zona de impresión: la comanda que se manda a imprimir (solo se ve al
-  imprimir; va directo en <body> para poder ocultar todo lo demás).
+  También tiene la zona de impresión: el ticket que se manda a imprimir, una comanda o el
+  resumen de una caja (solo se ve al imprimir; va directo en <body> para poder ocultar
+  todo lo demás).
 */
 import { computed, ref } from 'vue'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 
 import BaseIcono from '@/componentes/BaseIcono.vue'
 import ComandaImpresa from '@/componentes/ComandaImpresa.vue'
+import TicketDeCaja from '@/componentes/TicketDeCaja.vue'
 import LogoAmorfi from '@/componentes/LogoAmorfi.vue'
 import { opcionesPara } from '@/componentes/menu'
 import { useImpresion } from '@/almacenes/impresion'
@@ -39,6 +41,7 @@ async function salir() {
   <Teleport to="body">
     <div class="zona-de-impresion">
       <ComandaImpresa v-if="impresion.comanda" :comanda="impresion.comanda" />
+      <TicketDeCaja v-else-if="impresion.ticket?.tipo === 'caja'" :caja="impresion.ticket.caja" />
     </div>
   </Teleport>
   <div class="plantilla">

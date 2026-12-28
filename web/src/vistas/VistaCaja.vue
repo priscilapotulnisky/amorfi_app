@@ -6,9 +6,11 @@
   los dos roles. Al cerrarla, muestra la foto del cierre y deja abrir la siguiente.
   Si quedan pedidos por cobrar, el cierre lo avisa (se puede cerrar igual: los pedidos
   no son de ninguna caja y se cobran con la siguiente).
+  El resumen de la caja abierta y la foto del cierre se imprimen en la impresora de tickets.
 */
 import { onMounted, ref } from 'vue'
 
+import { useImpresion } from '@/almacenes/impresion'
 import AperturaDeCaja from '@/componentes/AperturaDeCaja.vue'
 import BaseAviso from '@/componentes/BaseAviso.vue'
 import BaseBoton from '@/componentes/BaseBoton.vue'
@@ -29,6 +31,7 @@ import {
 import { listarPedidosPendientes } from '@/servicios/pedidos'
 import { formatearFechaYHora, formatearHora, formatearPrecio } from '@/utilidades/formato'
 
+const impresion = useImpresion()
 const caja = ref<Caja | null>(null)
 const cargando = ref(true)
 const error = ref('')
@@ -49,6 +52,12 @@ async function refrescar() {
   } catch {
     // Si falla, quedan los números de antes; "Actualizar" deja volver a intentar.
   }
+}
+
+/** Imprime el resumen de la caja abierta, con los números al día. */
+async function imprimirResumen() {
+  await refrescar()
+  if (caja.value) await impresion.imprimirCaja(caja.value)
 }
 
 async function alCargar() {
@@ -137,6 +146,9 @@ onMounted(cargar)
           </span>
         </div>
         <ResumenDeCaja :caja="cerrada" />
+        <BaseBoton variante="secundario" @click="impresion.imprimirCaja(cerrada)">
+          Imprimir cierre
+        </BaseBoton>
       </BaseTarjeta>
       <AperturaDeCaja v-if="abriendoOtra" @abierta="alAbrir" />
       <BaseBoton v-else variante="secundario" @click="abriendoOtra = true">
@@ -154,6 +166,7 @@ onMounted(cargar)
       <ResumenDeCaja :caja="caja" />
       <div class="caja__acciones">
         <BaseBoton variante="secundario" @click="cargar">Actualizar</BaseBoton>
+        <BaseBoton variante="secundario" @click="imprimirResumen">Imprimir resumen</BaseBoton>
         <BaseBoton variante="peligro" @click="pedirCierre">Cerrar caja</BaseBoton>
       </div>
     </BaseTarjeta>

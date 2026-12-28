@@ -1,10 +1,12 @@
 <script setup lang="ts">
 /**
  * Las cajas (la abierta y las cerradas), de la más nueva a la más vieja, de a páginas.
- * Al tocar una se ven sus números, sus gastos y sus ingresos, y desde ahí sus ventas.
+ * Al tocar una se ven sus números, sus gastos y sus ingresos, y desde ahí sus ventas;
+ * también se puede imprimir su resumen en la impresora de tickets.
  */
 import { onMounted, ref } from 'vue'
 
+import { useImpresion } from '@/almacenes/impresion'
 import BaseAviso from '@/componentes/BaseAviso.vue'
 import BaseBoton from '@/componentes/BaseBoton.vue'
 import BaseVentana from '@/componentes/BaseVentana.vue'
@@ -17,6 +19,8 @@ import { formatearFechaYHora, formatearHora, formatearPrecio } from '@/utilidade
 const emit = defineEmits<{ verVentas: [caja: Caja] }>()
 
 const POR_PAGINA = 20
+
+const impresion = useImpresion()
 
 const cajas = ref<Caja[]>([])
 const total = ref(0)
@@ -120,6 +124,9 @@ onMounted(cargar)
         </template>
         <div class="detalle__acciones">
           <BaseBoton variante="secundario" @click="elegida = null">Cerrar</BaseBoton>
+          <BaseBoton variante="secundario" @click="impresion.imprimirCaja(elegida)">
+            Imprimir
+          </BaseBoton>
           <BaseBoton @click="verVentas(elegida)">Ver sus ventas</BaseBoton>
         </div>
       </div>

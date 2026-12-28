@@ -1,5 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia, type Pinia } from 'pinia'
+
+import { useImpresion } from '@/almacenes/impresion'
 
 import { formatearFechaYHora, formatearHora, formatearPrecio } from '@/utilidades/formato'
 import VistaCaja from '@/vistas/VistaCaja.vue'
@@ -30,6 +33,13 @@ const CAJA_ABIERTA = {
   gastos: [],
 }
 
+let pinia: Pinia
+
+beforeEach(() => {
+  pinia = createPinia()
+  setActivePinia(pinia)
+})
+
 enableAutoUnmount(afterEach)
 
 afterEach(() => {
@@ -37,7 +47,7 @@ afterEach(() => {
 })
 
 async function montar() {
-  const vista = mount(VistaCaja)
+  const vista = mount(VistaCaja, { global: { plugins: [pinia] } })
   await flushPromises()
   return vista
 }
@@ -483,5 +493,62 @@ describe('VistaCaja: cerrar', () => {
     await flushPromises()
 
     expect(vista.get('dialog').text()).toContain('No hay ninguna caja abierta.')
+  })
+})
+
+describe('VistaCaja: imprimir', () => {
+  const CERRADA = {
+    ...CAJA_ABIERTA,
+    abierta: false,
+    cerrada_en: '2026-12-27T01:30:00Z',
+    cerrada_por_id: 1,
+  }
+
+  type Vista = Awaited<ReturnType<typeof montar>>
+
+  function boton(vista: Vista, texto: string, dentro = 'body') {
+    const lugar = dentro === 'body' ? vista : vista.get(dentro)
+    return lugar.findAll('button').find((b) => b.text() === texto)!
+  }
+
+  beforeEach(() => {
+    vi.spyOn(window, 'print').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('"Imprimir resumen" imprime la caja abierta con los números al día', async () => {
+    const alDia = { ...CAJA_ABIERTA, efectivo_esperado: 40000 }
+    const fetch = simularFetch(respuesta(200, CAJA_ABIERTA), respuesta(200, alDia))
+    const vista = await montar()
+
+    await boton(vista, 'Imprimir resumen').trigger('click')
+    await flushPromises()
+
+    expect(llamada(fetch, 1).direccion).toBe('/api/caja')
+    expect(window.print).toHaveBeenCalledTimes(1)
+    expect(useImpresion().ticket).toEqual({ tipo: 'caja', caja: alDia })
+  })
+
+  it('después de cerrar, "Imprimir cierre" imprime la foto del cierre', async () => {
+    simularFetch(
+      respuesta(200, CAJA_ABIERTA),
+      respuesta(200, CAJA_ABIERTA),
+      respuesta(200, []),
+      respuesta(200, CERRADA),
+    )
+    const vista = await montar()
+    await boton(vista, 'Cerrar caja').trigger('click')
+    await flushPromises()
+    await boton(vista, 'Cerrar caja', 'dialog').trigger('click')
+    await flushPromises()
+
+    await boton(vista, 'Imprimir cierre').trigger('click')
+    await flushPromises()
+
+    expect(window.print).toHaveBeenCalledTimes(1)
+    expect(useImpresion().ticket).toEqual({ tipo: 'caja', caja: CERRADA })
   })
 })

@@ -3,6 +3,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { routerKey } from 'vue-router'
 
+import { useImpresion } from '@/almacenes/impresion'
 import { usePedido } from '@/almacenes/pedido'
 
 import { formatearPrecio } from '@/utilidades/formato'
@@ -308,6 +309,24 @@ describe('VistaHistorial: cajas', () => {
     expect(ventana.text()).toContain('Ingresos')
     expect(ventana.text()).toContain('Cambio')
     expect(ventana.find('.gasto__anular').exists()).toBe(false)
+  })
+
+  it('"Imprimir" manda el resumen de esa caja a la impresora de tickets', async () => {
+    vi.spyOn(window, 'print').mockImplementation(() => {})
+    simularFetch(
+      respuesta(200, pagina([])),
+      respuesta(200, { resultados: [CAJA], total: 1, pagina: 1, por_pagina: 20 }),
+    )
+    const vista = await montar()
+    await irACajas(vista)
+    await vista.get('button.caja').trigger('click')
+
+    await boton(vista, 'Imprimir').trigger('click')
+    await flushPromises()
+
+    expect(window.print).toHaveBeenCalledTimes(1)
+    expect(useImpresion().ticket).toEqual({ tipo: 'caja', caja: CAJA })
+    vi.restoreAllMocks()
   })
 
   it('"Ver sus ventas" muestra las ventas de esa caja, y "Ver por día" vuelve', async () => {
