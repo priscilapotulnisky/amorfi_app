@@ -40,10 +40,13 @@ def crear_app(entorno: str | None = None) -> Flask:
     app.config.from_object(obtener_configuracion(entorno_elegido))
 
     if entorno_elegido == "produccion":
-        # En la nube, los pedidos llegan a través de un intermediario (el "proxy" de Render).
-        # ProxyFix toma de sus cabeceras la dirección real de quien pide (sin esto, el
-        # límite de intentos del login vería a todos como uno solo) y que la conexión es HTTPS.
-        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)  # type: ignore[method-assign]
+        # En la nube, los pedidos pasan por dos intermediarios antes de llegar: Cloudflare y
+        # el "proxy" de Render. Cada uno agrega una dirección al final de X-Forwarded-For,
+        # que llega así: "quien pide, Cloudflare". ProxyFix toma la dirección real de quien
+        # pide (sin esto, el límite de intentos del login vería a todos como uno solo) y que
+        # la conexión es HTTPS. Cuenta desde el final de la lista, que es lo que agregan los
+        # intermediarios: una dirección falsa que mande alguien queda antes y no se usa.
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=2, x_proto=1)  # type: ignore[method-assign]
 
     # Base de datos.
     iniciar_extensiones(app)
