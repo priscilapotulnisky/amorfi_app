@@ -1,0 +1,49 @@
+# Configuración para publicar en Render (https://render.com/docs/blueprint-spec).
+# Render lee este archivo y arma el servicio solo: una app web gratis que es la API
+# y, a la vez, sirve el front ya armado (así todo queda en un mismo sitio).
+#
+# Las claves NO van acá: se cargan en el panel de Render (ver la guía en README.md).
+
+services:
+  - type: web
+    name: amorfi
+    runtime: python
+    plan: free
+    # Render no tiene región en Sudamérica. Virginia, igual que la base en Supabase
+    # (que la app y la base estén cerca importa más que la distancia al navegador).
+    region: virginia
+    # Se publica lo que está en main (que siempre funciona), cada vez que cambia.
+    branch: main
+    autoDeploy: true
+    # La carpeta de la API: ahí está uv.lock, y con eso Render ya trae uv instalado.
+    rootDir: api
+
+    # Al armar: las dependencias de la API (sin las de desarrollo) y el front.
+    buildCommand: >-
+      uv sync --frozen --no-dev &&
+      cd ../web && npm ci && npm run build-only
+
+    # Al arrancar: primero se actualizan las tablas (las migraciones nuevas, si hay)
+    # y después se levanta la app con gunicorn. Un solo proceso con varios hilos: el
+    # límite de intentos del login se cuenta en la memoria de ese proceso.
+    startCommand: >-
+      uv run --no-sync flask --app "amorfi:crear_app()" db upgrade &&
+      uv run --no-sync gunicorn "amorfi:crear_app()" --workers 1 --threads 4 --timeout 60
+
+    # Render pregunta acá si la app está viva (no usa la base de datos).
+    healthCheckPath: /api/salud
+
+    envVars:
+      - key: ENTORNO
+        value: produccion
+      - key: PYTHON_VERSION
+        value: "3.13"
+      - key: NODE_VERSION
+        value: "22"
+      # La clave para firmar las sesiones: Render la inventa al azar y nadie la ve.
+      - key: SECRET_KEY
+        generateValue: true
+      # La dirección de la base de Supabase: se pega en el panel de Render al crear el
+      # servicio (tiene la contraseña de la base, así que nunca va en el repo).
+      - key: DATABASE_URL
+        sync: false
