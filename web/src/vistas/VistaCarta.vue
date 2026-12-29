@@ -11,6 +11,7 @@ import BaseCampo from '@/componentes/BaseCampo.vue'
 import FormularioPreciosDeCategoria from '@/componentes/FormularioPreciosDeCategoria.vue'
 import FormularioProducto from '@/componentes/FormularioProducto.vue'
 import FormularioPromo from '@/componentes/FormularioPromo.vue'
+import FormularioPromoNueva from '@/componentes/FormularioPromoNueva.vue'
 import PreciosDeLaCarta from '@/componentes/PreciosDeLaCarta.vue'
 import { useSesion } from '@/almacenes/sesion'
 import { ErrorDeApi } from '@/servicios/api'
@@ -55,6 +56,14 @@ function alGuardarPromo(guardada: Promo) {
   promoEditada.value = null
 }
 
+// La ventana para crear una promo.
+const creandoPromo = ref(false)
+
+function alCrearPromo(creada: Promo) {
+  promos.value.push(creada)
+  creandoPromo.value = false
+}
+
 // La ventana para cambiar los precios de una categoría entera (o null si está cerrada).
 const preciosDe = ref<Categoria | null>(null)
 const nombreDe = (categoria: Categoria) =>
@@ -97,7 +106,17 @@ onMounted(cargar)
   <div class="carta">
     <div class="carta__encabezado">
       <h1 class="carta__titulo">Carta</h1>
-      <BaseBoton v-if="sesion.esAdministrador" @click="formulario = {}">Nuevo producto</BaseBoton>
+      <div v-if="sesion.esAdministrador" class="carta__acciones">
+        <!-- La promo se arma con los productos de la carta: hacen falta ya cargados. -->
+        <BaseBoton
+          variante="secundario"
+          :deshabilitado="cargando || !!error"
+          @click="creandoPromo = true"
+        >
+          Nueva promo
+        </BaseBoton>
+        <BaseBoton @click="formulario = {}">Nuevo producto</BaseBoton>
+      </div>
     </div>
 
     <BaseCampo v-model="busqueda" etiqueta="Buscar" tipo="search" />
@@ -207,6 +226,13 @@ onMounted(cargar)
       @cerrar="promoEditada = null"
     />
 
+    <FormularioPromoNueva
+      v-if="creandoPromo"
+      :productos="productos"
+      @guardado="alCrearPromo"
+      @cerrar="creandoPromo = false"
+    />
+
     <FormularioPreciosDeCategoria
       v-if="preciosDe"
       :categoria="preciosDe"
@@ -231,6 +257,12 @@ onMounted(cargar)
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: var(--espacio-3);
+}
+
+.carta__acciones {
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--espacio-3);
 }
 

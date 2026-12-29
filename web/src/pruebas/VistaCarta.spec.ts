@@ -158,6 +158,7 @@ describe('VistaCarta: lo del administrador', () => {
     const vista = await montarConLaCarta()
 
     expect(vista.text()).not.toContain('Nuevo producto')
+    expect(vista.text()).not.toContain('Nueva promo')
     expect(vista.find('.item__editar').exists()).toBe(false)
   })
 
@@ -214,6 +215,24 @@ describe('VistaCarta: lo del administrador', () => {
     expect(vista.find('dialog').exists()).toBe(false)
     expect(vista.text()).toContain('2.500')
     expect(vista.text()).toContain('2.600')
+  })
+
+  it('el administrador crea una promo y aparece en la carta', async () => {
+    useSesion().usuario = { ...ANA, rol: 'administrador' }
+    const vista = await montarConLaCarta()
+
+    await vista
+      .findAll('button')
+      .find((b) => b.text() === 'Nueva promo')!
+      .trigger('click')
+    const ventana = vista.findComponent({ name: 'FormularioPromoNueva' })
+    expect(ventana.props('productos')).toHaveLength(3)
+
+    ventana.vm.$emit('guardado', { ...PROMOS[0], id: 10, nombre: 'Promo del finde' })
+    await flushPromises()
+
+    expect(vista.find('dialog').exists()).toBe(false)
+    expect(vista.text()).toContain('Promo del finde')
   })
 
   it('el administrador edita una promo y la carta se actualiza', async () => {
