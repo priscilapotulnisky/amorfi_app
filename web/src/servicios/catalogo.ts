@@ -53,6 +53,7 @@ export interface DatosDeProductoNuevo {
 export interface CambiosDeProducto {
   nombre?: string
   descripcion?: string // "" borra la descripción
+  categoria?: Categoria // solo entre empanadas, fatay y postres
   precio_efectivo?: number
   precio_transferencia?: number
   activo?: boolean

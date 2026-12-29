@@ -16,6 +16,16 @@ const MUZZA: Producto = {
   activo: true,
 }
 
+const ATUN: Producto = {
+  ...MUZZA,
+  id: 2,
+  nombre: 'Atún',
+  descripcion: null,
+  categoria: 'empanada_comun',
+  precio_efectivo: 2200,
+  precio_transferencia: 2200,
+}
+
 enableAutoUnmount(afterEach)
 
 afterEach(() => {
@@ -100,12 +110,32 @@ describe('crear un producto', () => {
 })
 
 describe('editar un producto', () => {
-  it('viene con sus datos y la categoría no se puede cambiar', () => {
+  it('viene con sus datos, y a una pizza no se le cambia la categoría', () => {
     const vista = mount(FormularioProducto, { props: { producto: MUZZA } })
 
     expect((campos(vista).nombre.element as HTMLInputElement).value).toBe('Muzzarella')
     expect(vista.get('select').attributes('disabled')).toBeDefined()
-    expect(vista.text()).toContain('La categoría no se puede cambiar.')
+    expect(vista.text()).toContain('La categoría de este producto no se puede cambiar.')
+  })
+
+  it('una empanada pasa de común a especial, con su precio nuevo', async () => {
+    const guardado = { ...ATUN, categoria: 'empanada_especial', precio_efectivo: 2500 }
+    const fetch = simularFetch(respuesta(200, guardado))
+    const vista = mount(FormularioProducto, { props: { producto: ATUN } })
+    const opciones = vista.findAll('select option:not([disabled])').map((o) => o.text())
+    expect(opciones).toEqual(['Empanadas comunes', 'Empanadas especiales', 'Fatay', 'Postres'])
+    expect(vista.text()).not.toContain('El precio no cambia solo')
+
+    await vista.get('select').setValue('empanada_especial')
+    expect(vista.text()).toContain('El precio no cambia solo')
+    await campos(vista).efectivo.setValue('2500')
+    await enviar(vista)
+
+    expect(llamada(fetch, 0).cuerpo).toEqual({
+      categoria: 'empanada_especial',
+      precio_efectivo: 2500,
+    })
+    expect(vista.emitted('guardado')?.[0]).toEqual([guardado])
   })
 
   it('manda solo lo que cambió', async () => {

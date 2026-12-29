@@ -11,6 +11,22 @@ export const LARGO_MAXIMO_NOMBRE = 100
 export const LARGO_MAXIMO_DESCRIPCION = 300
 export const PRECIO_MAXIMO = 10_000_000
 
+/**
+ * Las categorías entre las que se puede cambiar un producto (las mismas que controla la API).
+ * Las pizzas y "otros" quedan fijas: no llevan stock, y las pizzas tienen piedra o molde.
+ */
+const CATEGORIAS_INTERCAMBIABLES: Categoria[] = [
+  'empanada_comun',
+  'empanada_especial',
+  'fatay',
+  'postre',
+]
+
+/** Las categorías que puede tener un producto que ya existe (solo la suya: no se cambia). */
+export function categoriasPosibles(actual: Categoria): Categoria[] {
+  return CATEGORIAS_INTERCAMBIABLES.includes(actual) ? CATEGORIAS_INTERCAMBIABLES : [actual]
+}
+
 /** Lo que tiene el formulario: todo texto, tal como lo escribió la persona. */
 export interface FormularioDeProducto {
   nombre: string
@@ -100,6 +116,7 @@ export function cambiosRespectoDe(
   const cambios: CambiosDeProducto = {}
   if (nuevo.nombre !== producto.nombre) cambios.nombre = nuevo.nombre
   if (nuevo.descripcion !== producto.descripcion) cambios.descripcion = nuevo.descripcion ?? ''
+  if (nuevo.categoria !== producto.categoria) cambios.categoria = nuevo.categoria
   if (nuevo.precio_efectivo !== producto.precio_efectivo)
     cambios.precio_efectivo = nuevo.precio_efectivo
   if (nuevo.precio_transferencia !== producto.precio_transferencia)
