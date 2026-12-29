@@ -184,13 +184,65 @@ def test_se_puede_cambiar_solo_las_mayusculas_del_nombre(cliente: FlaskClient) -
 
 @pytest.mark.parametrize(
     "datos",
-    [{}, {"categoria": "postre"}, {"precio_efectivo": 0}],
+    [{}, {"categoria": "bebida"}, {"precio_efectivo": 0}],
     ids=["sin_cambios", "categoria", "precio_cero"],
 )
 def test_modificar_rechaza_datos_invalidos(cliente: FlaskClient, datos: dict[str, Any]) -> None:
     entrar_como(cliente, "admin")
 
     assert modificar(cliente, id_de(cliente, "Muzzarella"), datos).status_code == 400
+
+
+def test_cambiar_la_categoria_y_el_precio_juntos(cliente: FlaskClient) -> None:
+    atun = crear_producto(DatosDeProducto("Atún", Categoria.EMPANADA_COMUN, 2200, 2200))
+    entrar_como(cliente, "admin")
+
+    respuesta = modificar(
+        cliente,
+        atun.id,
+        {"categoria": "empanada_especial", "precio_efectivo": 2500, "precio_transferencia": 2500},
+    )
+
+    assert respuesta.status_code == 200
+    datos = respuesta.get_json()
+    assert (datos["id"], datos["nombre"]) == (atun.id, "Atún")
+    assert datos["categoria"] == "empanada_especial"
+    assert (datos["precio_efectivo"], datos["precio_transferencia"]) == (2500, 2500)
+
+
+@pytest.mark.parametrize(
+    ("actual", "nueva"),
+    [("pizza", "postre"), ("postre", "pizza"), ("otro", "postre"), ("postre", "otro")],
+)
+def test_las_pizzas_y_otro_no_cambian_de_categoria(
+    cliente: FlaskClient, actual: str, nueva: str
+) -> None:
+    producto = crear_producto(DatosDeProducto("Prueba", Categoria(actual), 3000, 3000))
+    entrar_como(cliente, "admin")
+
+    respuesta = modificar(cliente, producto.id, {"categoria": nueva})
+
+    assert respuesta.status_code == 409
+    assert respuesta.get_json()["error"]["codigo"] == "cambio_de_categoria_invalido"
+
+
+def test_mandar_la_misma_categoria_no_molesta(cliente: FlaskClient) -> None:
+    entrar_como(cliente, "admin")
+
+    respuesta = modificar(cliente, id_de(cliente, "Muzzarella"), {"categoria": "pizza"})
+
+    assert respuesta.status_code == 200
+
+
+def test_no_pasa_a_una_categoria_donde_ya_esta_ese_nombre(cliente: FlaskClient) -> None:
+    comun = crear_producto(DatosDeProducto("Atún", Categoria.EMPANADA_COMUN, 2200, 2200))
+    crear_producto(DatosDeProducto("ATÚN", Categoria.EMPANADA_ESPECIAL, 2500, 2500))
+    entrar_como(cliente, "admin")
+
+    respuesta = modificar(cliente, comun.id, {"categoria": "empanada_especial"})
+
+    assert respuesta.status_code == 409
+    assert respuesta.get_json()["error"]["codigo"] == "producto_repetido"
 
 
 def test_modificar_un_producto_que_no_existe_da_404(cliente: FlaskClient) -> None:

@@ -72,8 +72,8 @@ def test_la_carta_tiene_todos_los_productos() -> None:
 
     assert por_categoria == {
         Categoria.PIZZA: 21,
-        Categoria.EMPANADA_COMUN: 15,
-        Categoria.EMPANADA_ESPECIAL: 3,
+        Categoria.EMPANADA_COMUN: 14,
+        Categoria.EMPANADA_ESPECIAL: 4,
         Categoria.FATAY: 1,
         Categoria.POSTRE: 7,
     }
