@@ -1,4 +1,4 @@
-"""Pruebas de las rutas de promos: listarlas y cambiar sus precios o su estado."""
+"""Pruebas de las rutas de promos: listarlas, crearlas y cambiar sus precios o su estado."""
 
 from typing import Any
 
@@ -95,6 +95,143 @@ def test_el_empleado_ve_solo_las_activas(admin: FlaskClient) -> None:
 
 def test_sin_sesion_no_se_ven_las_promos(cliente: FlaskClient, carta: None) -> None:
     assert cliente.get("/api/promos").status_code == 401
+
+
+# --- Crear ---
+
+
+def id_de_producto(nombre: str, categoria: Categoria = Categoria.PIZZA) -> int:
+    producto = productos.buscar_por_nombre(categoria, nombre)
+    assert producto is not None
+    return producto.id
+
+
+def promo_nueva(**cambios: Any) -> dict[str, Any]:
+    """2 Fugazzeta + 6 empanadas especiales (ninguna promo de la carta las lleva)."""
+    return {
+        "nombre": "Promo del finde",
+        "precio_efectivo": 20000,
+        "precio_transferencia": 21000,
+        "componentes": [
+            {"producto_id": id_de_producto("Fugazzeta"), "cantidad": 2},
+            {"categoria": "empanada_especial", "cantidad": 6},
+        ],
+        **cambios,
+    }
+
+
+def crear(cliente: FlaskClient, datos: Any) -> TestResponse:
+    return enviar(cliente, "POST", "/api/promos", datos)
+
+
+def test_el_admin_crea_una_promo(admin: FlaskClient) -> None:
+    respuesta = crear(admin, promo_nueva(nombre="  Promo del finde "))
+
+    assert respuesta.status_code == 201
+    datos = respuesta.get_json()
+    assert datos["nombre"] == "Promo del finde"
+    assert datos["descripcion"] == "2 x Fugazzeta + 6 x empanadas especiales"
+    assert (datos["precio_efectivo"], datos["precio_transferencia"]) == (20000, 21000)
+    assert datos["activo"] is True
+    assert nombres(admin.get("/api/promos"))[-1] == "Promo del finde"
+
+
+def test_una_promo_creada_se_detecta_sola_al_vender(admin: FlaskClient) -> None:
+    crear(admin, promo_nueva())
+    bondiola = id_de_producto("Bondiola", Categoria.EMPANADA_ESPECIAL)
+    atun = id_de_producto("Atún", Categoria.EMPANADA_ESPECIAL)
+    fugazzeta = id_de_producto("Fugazzeta")
+
+    respuesta = enviar(
+        admin,
+        "POST",
+        "/api/ventas",
+        {
+            "medio_de_precios": "efectivo",
+            "items": [
+                {"tipo": "producto", "producto_id": fugazzeta, "cantidad": 2, "forma": "molde"},
+                {"tipo": "producto", "producto_id": bondiola, "cantidad": 4},
+                {"tipo": "producto", "producto_id": atun, "cantidad": 2},
+            ],
+            "pagado_efectivo": 20000,
+            "pagado_transferencia": 0,
+        },
+    )
+
+    assert respuesta.status_code == 201
+    assert respuesta.get_json()["total"] == 20000
+    assert [p["nombre"] for p in respuesta.get_json()["promos_aplicadas"]] == ["Promo del finde"]
+
+
+def test_crear_una_promo_solo_en_efectivo(admin: FlaskClient) -> None:
+    respuesta = crear(admin, promo_nueva(precio_transferencia=None))
+
+    assert respuesta.status_code == 201
+    assert respuesta.get_json()["precio_transferencia"] is None
+
+
+def test_lo_repetido_se_suma(admin: FlaskClient) -> None:
+    postres = {"categoria": "postre", "cantidad": 2}
+
+    respuesta = crear(admin, promo_nueva(componentes=[postres, postres]))
+
+    assert respuesta.get_json()["descripcion"] == "4 x postres"
+
+
+def test_no_se_repite_el_nombre_de_una_promo(admin: FlaskClient) -> None:
+    respuesta = crear(admin, promo_nueva(nombre="PROMO 1"))
+
+    assert respuesta.status_code == 409
+    assert respuesta.get_json()["error"]["codigo"] == "promo_repetida"
+
+
+def test_lo_que_no_puede_llevar_una_promo(admin: FlaskClient) -> None:
+    fuga = id_de_producto("Fugazzeta")
+    desactivada = id_de_producto("Calabresa")
+    enviar(admin, "PATCH", f"/api/productos/{desactivada}", {"activo": False})
+    invalidos: list[dict[str, Any]] = [
+        {"categoria": "pizza", "cantidad": 2},  # las pizzas, de a una
+        {"categoria": "otro", "cantidad": 2},
+        {"producto_id": id_de_producto("Carne", Categoria.EMPANADA_COMUN), "cantidad": 2},
+        {"producto_id": 999_999, "cantidad": 2},
+        {"producto_id": desactivada, "cantidad": 2},
+        {"producto_id": fuga, "cantidad": 1},  # una sola cosa no es una promo
+    ]
+
+    for componente in invalidos:
+        respuesta = crear(admin, promo_nueva(componentes=[componente]))
+        assert respuesta.status_code == 409, componente
+        assert respuesta.get_json()["error"]["codigo"] == "componente_invalido"
+
+    assert len(promos.listar()) == 9  # no se guardó ninguna
+
+
+@pytest.mark.parametrize(
+    "cambios",
+    [
+        {"nombre": "  "},
+        {"precio_efectivo": 0},
+        {"precio_efectivo": None},
+        {"componentes": []},
+        {"componentes": [{"cantidad": 2}]},  # ni producto ni categoría
+        {"componentes": [{"producto_id": 1, "categoria": "postre", "cantidad": 2}]},
+        {"componentes": [{"categoria": "postre", "cantidad": 0}]},
+        {"activo": False},  # dato de más
+    ],
+)
+def test_crear_con_datos_invalidos_da_400(admin: FlaskClient, cambios: Any) -> None:
+    assert crear(admin, promo_nueva(**cambios)).status_code == 400
+
+
+def test_para_crear_hay_que_mandar_el_precio_por_transferencia(admin: FlaskClient) -> None:
+    datos = promo_nueva()
+    del datos["precio_transferencia"]
+
+    assert crear(admin, datos).status_code == 400
+
+
+def test_el_empleado_no_puede_crear_promos(empleado: FlaskClient) -> None:
+    assert crear(empleado, promo_nueva()).status_code == 403
 
 
 # --- Cambiar ---

@@ -1,9 +1,44 @@
 """La forma de los datos de las promos: lo que entra y lo que sale."""
 
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from amorfi.esquemas.comun import Precio
+from amorfi.esquemas.comun import (
+    Cantidad,
+    Identificador,
+    Precio,
+    TextoSinEspaciosEnLosBordes,
+)
 from amorfi.modelos import Categoria
+
+
+class DatosDeComponenteNuevo(BaseModel):
+    """Algo que lleva la promo: un producto o una categoría a gusto (uno de los dos)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    producto_id: Identificador | None = None
+    categoria: Categoria | None = None
+    cantidad: Cantidad
+
+    @model_validator(mode="after")
+    def controlar_que_sea_uno_de_los_dos(self) -> "DatosDeComponenteNuevo":
+        if (self.producto_id is None) == (self.categoria is None):
+            raise ValueError("Va un producto o una categoría.")
+        return self
+
+
+class DatosDePromoNueva(BaseModel):
+    """Lo que manda el front para crear una promo.
+
+    "precio_transferencia" es obligatorio, pero puede ser null: vale solo en efectivo.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    nombre: TextoSinEspaciosEnLosBordes = Field(min_length=1, max_length=100)
+    precio_efectivo: Precio
+    precio_transferencia: Precio | None
+    componentes: list[DatosDeComponenteNuevo] = Field(min_length=1, max_length=20)
 
 
 class DatosDeCambioDePromo(BaseModel):

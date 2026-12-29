@@ -83,6 +83,19 @@ export async function cambiarPreciosDeCategoria(
   return respuesta.productos_actualizados
 }
 
+/** Lo necesario para crear una promo. */
+export interface DatosDePromoNueva {
+  nombre: string
+  precio_efectivo: number
+  precio_transferencia: number | null // null: solo en efectivo
+  componentes: ComponenteDePromo[]
+}
+
+/** Crea una promo (solo el administrador). */
+export function crearPromo(datos: DatosDePromoNueva): Promise<Promo> {
+  return api.crear<Promo>('/promos', datos)
+}
+
 /** Lo que se puede cambiar de una promo (solo se manda lo que cambia). */
 export interface CambiosDePromo {
   precio_efectivo?: number
