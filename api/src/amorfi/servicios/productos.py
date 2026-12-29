@@ -8,6 +8,12 @@ from sqlalchemy.exc import IntegrityError
 from amorfi.modelos import Categoria, Producto
 from amorfi.repositorios import productos, transaccion
 
+# Solo entre estas se puede cambiar la categoría de un producto: todas llevan stock. Las
+# pizzas (que se venden a la piedra o al molde) y "otro" no llevan, así que quedan fijas.
+CATEGORIAS_INTERCAMBIABLES = frozenset(
+    {Categoria.EMPANADA_COMUN, Categoria.EMPANADA_ESPECIAL, Categoria.FATAY, Categoria.POSTRE}
+)
+
 
 class PrecioInvalido(Exception):
     """Un precio no es mayor que cero."""
@@ -29,6 +35,13 @@ class ProductoRepetido(Exception):
     def __init__(self, nombre: str) -> None:
         super().__init__(f"Ya existe un producto llamado '{nombre}' en esa categoría.")
         self.nombre = nombre
+
+
+class CambioDeCategoriaInvalido(Exception):
+    """El producto es, o pasaría a ser, de una categoría que no se puede cambiar."""
+
+    def __init__(self) -> None:
+        super().__init__("Solo se puede cambiar la categoría entre empanadas, fatay y postres.")
 
 
 @dataclass(frozen=True)
@@ -84,18 +97,26 @@ def controlar_precios(*precios: int | None) -> None:
         raise PrecioInvalido()
 
 
+def controlar_cambio_de_categoria(actual: Categoria, nueva: Categoria) -> None:
+    """Lanza CambioDeCategoriaInvalido si no se puede pasar de una categoría a la otra."""
+    if nueva is not actual and not {actual, nueva} <= CATEGORIAS_INTERCAMBIABLES:
+        raise CambioDeCategoriaInvalido()
+
+
 def modificar_producto(
     id_producto: int,
     nombre: str | None = None,
     descripcion: str | None = None,
+    categoria: Categoria | None = None,
     precio_efectivo: int | None = None,
     precio_transferencia: int | None = None,
     activo: bool | None = None,
 ) -> Producto:
     """Cambia los datos de un producto. None = no cambiar.
 
-    Para borrar la descripción se manda un texto vacío. La categoría no se cambia: de
-    ella dependen las promos y la docena (si hace falta, se crea otro producto).
+    Para borrar la descripción se manda un texto vacío. La categoría se cambia solo entre
+    empanadas, fatay y postres; de ella depende en qué promos entra. El precio no cambia
+    solo con la categoría: se manda aparte.
     Cambiar un precio no afecta las ventas ya hechas: cada venta guarda lo que cobró.
     """
     controlar_precios(precio_efectivo, precio_transferencia)
@@ -104,12 +125,15 @@ def modificar_producto(
     if producto is None:
         raise ProductoNoEncontrado()
 
-    if nombre is not None:
-        nombre = nombre.strip()
-        otro = productos.buscar_por_nombre(producto.categoria, nombre)
+    if nombre is not None or categoria is not None:
+        nombre_final = producto.nombre if nombre is None else nombre.strip()
+        categoria_final = producto.categoria if categoria is None else categoria
+        controlar_cambio_de_categoria(producto.categoria, categoria_final)
+        otro = productos.buscar_por_nombre(categoria_final, nombre_final)
         if otro is not None and otro.id != producto.id:
-            raise ProductoRepetido(nombre)
-        producto.nombre = nombre
+            raise ProductoRepetido(nombre_final)
+        producto.nombre = nombre_final
+        producto.categoria = categoria_final
     if descripcion is not None:
         producto.descripcion = descripcion.strip() or None
     if precio_efectivo is not None:

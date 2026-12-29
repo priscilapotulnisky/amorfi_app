@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { Producto } from '@/servicios/catalogo'
 import {
   cambiosRespectoDe,
+  categoriasPosibles,
   controlarProducto,
   datosNuevos,
   formularioDesde,
@@ -92,8 +93,30 @@ describe('lo que se manda a la API', () => {
     expect(cambiosRespectoDe(MUZZA, formulario)).toEqual({ descripcion: '' })
   })
 
+  it('al editar, manda la categoría si cambió', () => {
+    const atun: Producto = { ...MUZZA, nombre: 'Atún', categoria: 'empanada_comun' }
+    const formulario = { ...formularioDesde(atun), categoria: 'empanada_especial' as const }
+
+    expect(cambiosRespectoDe(atun, formulario)).toEqual({ categoria: 'empanada_especial' })
+  })
+
   it('sin cambios, no hay nada que mandar', () => {
     expect(cambiosRespectoDe(MUZZA, formularioDesde(MUZZA))).toEqual({})
+  })
+})
+
+describe('las categorías posibles al editar', () => {
+  it('entre empanadas, fatay y postres se puede cambiar', () => {
+    expect(categoriasPosibles('empanada_comun')).toEqual([
+      'empanada_comun',
+      'empanada_especial',
+      'fatay',
+      'postre',
+    ])
+  })
+
+  it.each(['pizza', 'otro'] as const)('"%s" queda fija', (categoria) => {
+    expect(categoriasPosibles(categoria)).toEqual([categoria])
   })
 })
 

@@ -21,13 +21,15 @@ class DatosDeProductoNuevo(BaseModel):
 class DatosDeCambioDeProducto(BaseModel):
     """Lo que manda el front para modificar un producto: solo los campos que cambian.
 
-    La categoría no se puede cambiar. Para borrar la descripción, se manda "".
+    Para borrar la descripción, se manda "". Entre qué categorías se puede cambiar lo
+    controla el servicio.
     """
 
     model_config = ConfigDict(extra="forbid")
 
     nombre: TextoSinEspaciosEnLosBordes | None = Field(default=None, min_length=1, max_length=100)
     descripcion: TextoSinEspaciosEnLosBordes | None = Field(default=None, max_length=300)
+    categoria: Categoria | None = None
     precio_efectivo: Precio | None = None
     precio_transferencia: Precio | None = None
     activo: bool | None = None

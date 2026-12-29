@@ -62,6 +62,8 @@ def modificar_producto(id_producto: int) -> Response | tuple[Response, int]:
         producto = servicio_productos.modificar_producto(id_producto, **datos.model_dump())
     except servicio_productos.ProductoNoEncontrado as error:
         return respuesta_de_error("producto_no_encontrado", str(error), 404)
+    except servicio_productos.CambioDeCategoriaInvalido as error:
+        return respuesta_de_error("cambio_de_categoria_invalido", str(error), 409)
     except servicio_productos.ProductoRepetido as error:
         return respuesta_de_error("producto_repetido", str(error), 409)
     except servicio_productos.PrecioInvalido:

@@ -14,6 +14,7 @@ import { crearProducto, modificarProducto, type Producto } from '@/servicios/cat
 import { CATEGORIAS } from '@/utilidades/carta'
 import {
   cambiosRespectoDe,
+  categoriasPosibles,
   controlarProducto,
   datosNuevos,
   formularioDesde,
@@ -32,6 +33,17 @@ const errores = ref<ErroresDeProducto>({})
 const errorGeneral = ref('')
 const guardando = ref(false)
 const idCategoria = useId()
+
+// Al crear se elige cualquiera; al editar, solo las que admite ese producto.
+const categorias = computed(() => {
+  if (!props.producto) return CATEGORIAS
+  const posibles = categoriasPosibles(props.producto.categoria)
+  return CATEGORIAS.filter((c) => posibles.includes(c.categoria))
+})
+const categoriaFija = computed(() => categorias.value.length === 1)
+const cambiaDeCategoria = computed(
+  () => !!props.producto && formulario.categoria !== props.producto.categoria,
+)
 
 // Los campos de la API y su campo en el formulario (para marcar el que está mal).
 const CAMPOS_DE_LA_API: Record<string, keyof ErroresDeProducto> = {
@@ -108,17 +120,23 @@ async function guardar() {
           :id="idCategoria"
           v-model="formulario.categoria"
           class="formulario__selector"
-          :disabled="!esNuevo"
+          :disabled="categoriaFija"
           :aria-invalid="errores.categoria ? true : undefined"
         >
           <option value="" disabled>Elegí una</option>
-          <option v-for="c in CATEGORIAS" :key="c.categoria" :value="c.categoria">
+          <option v-for="c in categorias" :key="c.categoria" :value="c.categoria">
             {{ c.nombre }}
           </option>
         </select>
         <p v-if="errores.categoria" class="formulario__error">{{ errores.categoria }}</p>
-        <p v-else-if="!esNuevo" class="formulario__nota">La categoría no se puede cambiar.</p>
+        <p v-else-if="categoriaFija" class="formulario__nota">
+          La categoría de este producto no se puede cambiar.
+        </p>
       </div>
+
+      <BaseAviso v-if="cambiaDeCategoria">
+        El precio no cambia solo: revisá que sea el de la categoría nueva.
+      </BaseAviso>
 
       <div class="formulario__precios">
         <BaseCampo

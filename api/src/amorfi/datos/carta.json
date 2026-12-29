@@ -222,9 +222,9 @@
     },
     {
       "nombre": "Atún",
-      "categoria": "empanada_comun",
-      "precio_efectivo": 2200,
-      "precio_transferencia": 2200
+      "categoria": "empanada_especial",
+      "precio_efectivo": 2500,
+      "precio_transferencia": 2500
     },
     {
       "nombre": "Humita",
