@@ -86,7 +86,11 @@ rutas → servicios → repositorios → modelos
   Docena $25000: 12 comunes (gustos mezclados) y solo en efectivo; por transferencia se cobran sueltas.
 - Promos 1 a 8 de la carta: se detectan solas y se aplica la combinación más barata.
   Las promos 7 y 8 llevan empanadas comunes (cualquier combinación de gustos, nunca especiales).
-  Las promos se guardan en la base: el administrador cambia sus precios o las desactiva.
+  Las promos se guardan en la base: el administrador las crea, cambia sus precios o las
+  desactiva. Lo que lleva una promo no se cambia: se desactiva y se crea otra.
+  Una promo nueva se arma con productos de la carta (mínimo 2 unidades): pizzas y "otro" van
+  con el producto puntual; empanadas, fatay y postres, por cantidad y a gusto. No se mezclan
+  las dos formas en una categoría: otras promos dejarían de detectarse.
   El descuento manual se aplica después de las promos.
   En Vender también se eligen a mano: se elige la forma de cada pizza y los gustos de las
   empanadas, se suma lo que llevan y la promo se detecta sola (como siempre, la más barata).
@@ -150,6 +154,7 @@ gratis en Render (Oregon), que es la API y además sirve el front, con la base P
 Supabase (us-west-2). Cada merge a `main` se publica solo, y las migraciones se aplican al
 arrancar. Después del uso se agregaron: vuelto, piedra o molde, crédito, pedidos por cobrar,
 corregir ventas, elegir promos, ingresos de caja, comanda y ticket de caja para la impresora,
-y salidas de stock (regalos y consumo del personal).
+salidas de stock (regalos y consumo del personal), cambiar la categoría de un producto y crear
+promos.
 Mantenimiento: copia de seguridad semanal con `pg_dump` 17 (guía en el README) y cron-job.org
 cada 10 minutos para que Render no se duerma.
