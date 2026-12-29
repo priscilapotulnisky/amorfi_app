@@ -1,4 +1,4 @@
-"""Casos de uso de las promos guardadas: cargarlas, listarlas y cambiarlas.
+"""Casos de uso de las promos guardadas: cargarlas, listarlas, crearlas y cambiarlas.
 
 El cálculo de la mejor combinación está aparte, en promos.py (es una función pura).
 """
@@ -6,9 +6,22 @@ El cálculo de la mejor combinación está aparte, en promos.py (es una función
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from sqlalchemy.exc import IntegrityError
+
 from amorfi.modelos import Categoria, ComponenteDePromo, Promo
 from amorfi.repositorios import productos, promos, transaccion
 from amorfi.servicios.productos import controlar_precios
+
+# En una promo, estas categorías van siempre "a gusto" (ej.: 6 empanadas comunes) y las
+# demás (pizzas y "otro"), siempre con el producto puntual (ej.: 2 Muzzarella). No se
+# mezclan las dos formas en una categoría: el cálculo cuenta sus productos todos juntos o
+# cada uno por separado, y mezclarlas haría que otras promos dejen de detectarse.
+CATEGORIAS_A_GUSTO = frozenset(
+    {Categoria.EMPANADA_COMUN, Categoria.EMPANADA_ESPECIAL, Categoria.FATAY, Categoria.POSTRE}
+)
+
+# Con una sola unidad no es una promo: para eso se cambia el precio del producto.
+MINIMO_DE_UNIDADES = 2
 
 
 @dataclass(frozen=True)
@@ -27,6 +40,24 @@ class DatosDePromo:
     precio_efectivo: int
     precio_transferencia: int | None
     componentes: Sequence[DatosDeComponente]
+
+
+@dataclass(frozen=True)
+class ComponenteNuevo:
+    """Algo que lleva una promo nueva: un producto (por su id) o una categoría a gusto."""
+
+    cantidad: int
+    producto_id: int | None = None
+    categoria: Categoria | None = None
+
+
+class PromoRepetida(Exception):
+    def __init__(self, nombre: str) -> None:
+        super().__init__(f"Ya existe una promo llamada '{nombre}'.")
+
+
+class ComponenteInvalido(Exception):
+    """Lo que lleva la promo no se puede usar; el mensaje dice por qué."""
 
 
 class PromoNoEncontrada(Exception):
@@ -77,6 +108,78 @@ def cargar_promos(datos: Sequence[DatosDePromo]) -> tuple[int, int]:
         promos.agregar(promo_nueva)
     transaccion.confirmar()
     return len(nuevas), len(datos) - len(nuevas)
+
+
+def armar_componentes(nuevos: Sequence[ComponenteNuevo]) -> list[ComponenteDePromo]:
+    """Controla lo que lleva una promo nueva y lo arma, en el mismo orden.
+
+    Si algo viene repetido, se suma. Lanza ComponenteInvalido si algo no se puede usar.
+    """
+    cantidades: dict[int | Categoria, int] = {}
+    for nuevo in nuevos:
+        clave = nuevo.producto_id if nuevo.producto_id is not None else nuevo.categoria
+        if clave is None or (nuevo.producto_id is not None and nuevo.categoria is not None):
+            raise ComponenteInvalido("Cada cosa de la promo es un producto o una categoría.")
+        if nuevo.cantidad < 1:
+            raise ComponenteInvalido("Las cantidades tienen que ser mayores que cero.")
+        cantidades[clave] = cantidades.get(clave, 0) + nuevo.cantidad
+
+    if sum(cantidades.values()) < MINIMO_DE_UNIDADES:
+        raise ComponenteInvalido(f"La promo tiene que llevar al menos {MINIMO_DE_UNIDADES} cosas.")
+
+    encontrados = productos.buscar_varios_por_id(
+        {clave for clave in cantidades if isinstance(clave, int)}
+    )
+    componentes = []
+    for clave, cantidad in cantidades.items():
+        if isinstance(clave, Categoria):
+            if clave not in CATEGORIAS_A_GUSTO:
+                raise ComponenteInvalido("Las pizzas y los otros productos se eligen de a uno.")
+            componentes.append(ComponenteDePromo(categoria=clave, cantidad=cantidad))
+            continue
+        producto = encontrados.get(clave)
+        if producto is None or not producto.activo:
+            raise ComponenteInvalido("La promo lleva un producto que no existe o está desactivado.")
+        if producto.categoria in CATEGORIAS_A_GUSTO:
+            raise ComponenteInvalido(
+                f"'{producto.nombre}' no se puede elegir solo: empanadas, fatay y postres "
+                "van por cantidad, a gusto."
+            )
+        componentes.append(ComponenteDePromo(producto_id=clave, cantidad=cantidad))
+    return componentes
+
+
+def crear_promo(
+    nombre: str,
+    precio_efectivo: int,
+    precio_transferencia: int | None,
+    componentes: Sequence[ComponenteNuevo],
+) -> Promo:
+    """Crea una promo activa: desde ese momento se detecta sola en las ventas.
+
+    precio_transferencia=None: vale solo en efectivo. Lanza PrecioInvalido, PromoRepetida
+    (sin distinguir mayúsculas; cuentan también las desactivadas) o ComponenteInvalido.
+    """
+    controlar_precios(precio_efectivo, precio_transferencia)
+    nombre = nombre.strip()
+    if promos.buscar_por_nombre(nombre) is not None:
+        raise PromoRepetida(nombre)
+
+    promo = Promo(
+        nombre=nombre,
+        precio_efectivo=precio_efectivo,
+        precio_transferencia=precio_transferencia,
+        componentes=armar_componentes(componentes),
+    )
+    try:
+        promos.agregar(promo)
+    except IntegrityError:
+        # Si dos personas crean la misma promo a la vez, frena la regla de la base.
+        transaccion.deshacer()
+        raise PromoRepetida(nombre) from None
+
+    transaccion.confirmar()
+    return promo
 
 
 # Cómo se nombra cada categoría cuando una promo acepta cualquier producto de ella.
