@@ -81,7 +81,8 @@ rutas → servicios → repositorios → modelos
 - Cada pizza (y cada miti miti) se vende a la piedra o al molde: es obligatorio elegirlo y queda
   guardado en la venta. Mismo precio de las dos formas; no cambia las promos. El resumen por
   producto las separa.
-- Empanadas: comunes $2200, especiales $2500 (Carne braseada, Cheeseburger, Bondiola). Precios editables.
+- Empanadas: comunes $2200, especiales $2500 (Carne braseada, Cheeseburger, Bondiola,
+  Atún). Precios editables.
   Docena $25000: 12 comunes (gustos mezclados) y solo en efectivo; por transferencia se cobran sueltas.
 - Promos 1 a 8 de la carta: se detectan solas y se aplica la combinación más barata.
   Las promos 7 y 8 llevan empanadas comunes (cualquier combinación de gustos, nunca especiales).
@@ -124,6 +125,9 @@ rutas → servicios → repositorios → modelos
   opcional. Se carga desde Stock (cualquier usuario), no toca la caja y, si no alcanza, lo que
   falta se anota como producción. Se anulan como las ventas (el stock vuelve).
 - Los productos no se borran: se desactivan (para no romper el historial).
+- El administrador puede cambiar la categoría de un producto, solo entre empanadas comunes,
+  especiales, fatay y postres (pizzas y "otro" quedan fijas). El precio no cambia solo: se
+  revisa aparte. De la categoría depende en qué promos entra.
 - Caja: se abre al empezar la jornada con el efectivo y el saldo de Mercado Pago iniciales.
   Sin caja abierta no se cobra (sí se guardan pedidos por cobrar); nunca hay dos abiertas.
   Durante el día se cargan gastos e ingresos (plata que entra sin ser venta, ej.: alguien trae
